@@ -1,2 +1,2 @@
 # SecureShop-JLlM
-Repositorio para desarrollar el sistema SercureShop basado en microservicios
+SecureShop es una empresa ficticia dedicada a la comercialización de productos tecnológicos a través de Internet. Debido al crecimiento de sus operaciones, requiere desarrollar una nueva plataforma web que permita administrar usuarios, productos y pedidos. La empresa ha decidido construir la solución utilizando una arquitectura basada en microservicios, debido a que desea que sus componentes puedan desarrollarse, desplegarse y evolucionar independientemente.
