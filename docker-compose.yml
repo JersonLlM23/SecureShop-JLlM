@@ -1,0 +1,227 @@
+services:
+  # ==========================================================
+  # BASES DE DATOS INDEPENDIENTES (PostgreSQL 18 Alpine)
+  # ==========================================================
+
+  users-postgres:
+    image: postgres:18-alpine
+    container_name: users-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${USERS_DB_NAME:?USERS_DB_NAME no definido}"
+      POSTGRES_USER: "${USERS_DB_USER:?USERS_DB_USER no definido}"
+      POSTGRES_PASSWORD: "${USERS_DB_PASSWORD:?USERS_DB_PASSWORD no definido}"
+    ports:
+      - "127.0.0.1:${USERS_DB_PORT:-5433}:5432"
+    volumes:
+      - users_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USERS_DB_USER} -d ${USERS_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secureshop-net
+
+  products-postgres:
+    image: postgres:18-alpine
+    container_name: products-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${PRODUCTS_DB_NAME:?PRODUCTS_DB_NAME no definido}"
+      POSTGRES_USER: "${PRODUCTS_DB_USER:?PRODUCTS_DB_USER no definido}"
+      POSTGRES_PASSWORD: "${PRODUCTS_DB_PASSWORD:?PRODUCTS_DB_PASSWORD no definido}"
+    ports:
+      - "127.0.0.1:${PRODUCTS_DB_PORT:-5434}:5432"
+    volumes:
+      - products_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PRODUCTS_DB_USER} -d ${PRODUCTS_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secureshop-net
+
+  orders-postgres:
+    image: postgres:18-alpine
+    container_name: orders-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${ORDERS_DB_NAME:?ORDERS_DB_NAME no definido}"
+      POSTGRES_USER: "${ORDERS_DB_USER:?ORDERS_DB_USER no definido}"
+      POSTGRES_PASSWORD: "${ORDERS_DB_PASSWORD:?ORDERS_DB_PASSWORD no definido}"
+      USERS_DB_USER: "${USERS_DB_USER:?USERS_DB_USER no definido}"
+      USERS_DB_PASSWORD: "${USERS_DB_PASSWORD:?USERS_DB_PASSWORD no definido}"
+      PRODUCTS_DB_USER: "${PRODUCTS_DB_USER:?PRODUCTS_DB_USER no definido}"
+      PRODUCTS_DB_PASSWORD: "${PRODUCTS_DB_PASSWORD:?PRODUCTS_DB_PASSWORD no definido}"
+    ports:
+      - "127.0.0.1:${ORDERS_DB_PORT:-5435}:5432"
+    volumes:
+      - orders_postgres_data:/var/lib/postgresql
+      - ./database/orders-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ORDERS_DB_USER} -d ${ORDERS_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secureshop-net
+
+  # ==========================================================
+  # MICROSERVICIOS Y API GATEWAY
+  # ==========================================================
+
+  ms-users:
+    build:
+      context: ./ms-users
+      dockerfile: Dockerfile
+    container_name: ms-users
+    restart: unless-stopped
+    environment:
+      NODE_ENV: "${NODE_ENV:-production}"
+      ENABLE_SWAGGER: "${ENABLE_SWAGGER:-true}"
+      PORT: "3001"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000}"
+      TRUST_PROXY: "${TRUST_PROXY:-loopback}"
+      DB_HOST: "users-postgres"
+      DB_PORT: "5432"
+      DB_USERNAME: "${USERS_DB_USER:?USERS_DB_USER no definido}"
+      DB_PASSWORD: "${USERS_DB_PASSWORD:?USERS_DB_PASSWORD no definido}"
+      DB_DATABASE: "${USERS_DB_NAME:?USERS_DB_NAME no definido}"
+      DB_SSL: "false"
+      RATE_LIMIT_TTL_MS: "${RATE_LIMIT_TTL_MS:-60000}"
+      RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-100}"
+      RATE_LIMIT_BLOCK_MS: "${RATE_LIMIT_BLOCK_MS:-60000}"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET no definido}"
+      JWT_EXPIRES_IN_SECONDS: "${JWT_EXPIRES_IN_SECONDS:-900}"
+      JWT_ISSUER: "${JWT_ISSUER:-user-service}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-secure-shop-api}"
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:?INTERNAL_API_KEY no definido}"
+    ports:
+      - "${MS_USERS_PORT:-3001}:3001"
+    depends_on:
+      users-postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - secureshop-net
+
+  # UNCOMMENT IN STEP 3-5
+  # ms-products:
+  #   build:
+  #     context: ./ms-products
+  #     dockerfile: Dockerfile
+  #   container_name: ms-products
+  #   restart: unless-stopped
+  #   environment:
+  #     NODE_ENV: "${NODE_ENV:-production}"
+  #     ENABLE_SWAGGER: "${ENABLE_SWAGGER:-true}"
+  #     PORT: "3002"
+  #     DB_HOST: "products-postgres"
+  #     DB_PORT: "5432"
+  #     DB_USERNAME: "${PRODUCTS_DB_USER:?PRODUCTS_DB_USER no definido}"
+  #     DB_PASSWORD: "${PRODUCTS_DB_PASSWORD:?PRODUCTS_DB_PASSWORD no definido}"
+  #     DB_DATABASE: "${PRODUCTS_DB_NAME:?PRODUCTS_DB_NAME no definido}"
+  #     DB_SSL: "false"
+  #     JWT_SECRET: "${JWT_SECRET:?JWT_SECRET no definido}"
+  #     JWT_ISSUER: "${JWT_ISSUER:-user-service}"
+  #     JWT_AUDIENCE: "${JWT_AUDIENCE:-secure-shop-api}"
+  #     INTERNAL_API_KEY: "${INTERNAL_API_KEY:?INTERNAL_API_KEY no definido}"
+  #   ports:
+  #     - "${MS_PRODUCTS_PORT:-3002}:3002"
+  #   depends_on:
+  #     products-postgres:
+  #       condition: service_healthy
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   networks:
+  #     - secureshop-net
+
+  # UNCOMMENT IN STEP 3-5
+  # ms-orders:
+  #   build:
+  #     context: ./ms-orders
+  #     dockerfile: Dockerfile
+  #   container_name: ms-orders
+  #   restart: unless-stopped
+  #   environment:
+  #     NODE_ENV: "${NODE_ENV:-production}"
+  #     ENABLE_SWAGGER: "${ENABLE_SWAGGER:-true}"
+  #     PORT: "3003"
+  #     DB_HOST: "orders-postgres"
+  #     DB_PORT: "5432"
+  #     DB_USERNAME: "${ORDERS_DB_USER:?ORDERS_DB_USER no definido}"
+  #     DB_PASSWORD: "${ORDERS_DB_PASSWORD:?ORDERS_DB_PASSWORD no definido}"
+  #     DB_DATABASE: "${ORDERS_DB_NAME:?ORDERS_DB_NAME no definido}"
+  #     DB_SSL: "false"
+  #     JWT_SECRET: "${JWT_SECRET:?JWT_SECRET no definido}"
+  #     JWT_ISSUER: "${JWT_ISSUER:-user-service}"
+  #     JWT_AUDIENCE: "${JWT_AUDIENCE:-secure-shop-api}"
+  #     INTERNAL_API_KEY: "${INTERNAL_API_KEY:?INTERNAL_API_KEY no definido}"
+  #     MS_USERS_URL: "http://ms-users:3001/api/v1"
+  #     MS_PRODUCTS_URL: "http://ms-products:3002/api/v1"
+  #   ports:
+  #     - "${MS_ORDERS_PORT:-3003}:3003"
+  #   depends_on:
+  #     orders-postgres:
+  #       condition: service_healthy
+  #     users-postgres:
+  #       condition: service_healthy
+  #     products-postgres:
+  #       condition: service_healthy
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   networks:
+  #     - secureshop-net
+
+  # UNCOMMENT IN STEP 3-5
+  # api-gateway:
+  #   build:
+  #     context: ./api-gateway
+  #     dockerfile: Dockerfile
+  #   container_name: api-gateway
+  #   restart: unless-stopped
+  #   environment:
+  #     NODE_ENV: "${NODE_ENV:-production}"
+  #     ENABLE_SWAGGER: "${ENABLE_SWAGGER:-true}"
+  #     PORT: "3000"
+  #     CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000}"
+  #     JWT_SECRET: "${JWT_SECRET:?JWT_SECRET no definido}"
+  #     JWT_ISSUER: "${JWT_ISSUER:-user-service}"
+  #     JWT_AUDIENCE: "${JWT_AUDIENCE:-secure-shop-api}"
+  #     MS_USERS_URL: "http://ms-users:3001"
+  #     MS_PRODUCTS_URL: "http://ms-products:3002"
+  #     MS_ORDERS_URL: "http://ms-orders:3003"
+  #   ports:
+  #     - "${API_GATEWAY_PORT:-3000}:3000"
+  #   depends_on:
+  #     ms-users:
+  #       condition: service_started
+  #     ms-products:
+  #       condition: service_started
+  #     ms-orders:
+  #       condition: service_started
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   networks:
+  #     - secureshop-net
+
+volumes:
+  users_postgres_data:
+  products_postgres_data:
+  orders_postgres_data:
+
+networks:
+  secureshop-net:
+    driver: bridge

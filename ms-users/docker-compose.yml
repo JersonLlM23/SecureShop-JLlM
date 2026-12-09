@@ -1,3 +1,9 @@
+# ==============================================================================
+# AVISO: Este archivo corresponde únicamente al despliegue aislado de ms-users.
+# Para la arquitectura completa de SecureShop (3 BDs + microservicios + FDW),
+# utilice el archivo ../docker-compose.yml ubicado en la raíz del repositorio.
+# ==============================================================================
+
 services:
 
   postgres:
