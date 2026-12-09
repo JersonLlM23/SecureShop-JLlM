@@ -81,8 +81,8 @@ const usersSeed = [
     nombres: 'Carlos',
     apellidos: 'Chacalán',
     fechaNacimiento: '1995-01-01',
-    username: 'chacalan',
-    email: 'chacalan@secureshop.ec',
+    username: 'nataly',
+    email: 'nataly@secureshop.ec',
     telefono: '0990000003',
     password: 'ClienteSeguro2026!',
     estado: true,
@@ -784,7 +784,7 @@ async function seed(): Promise<void> {
     );
 
   } catch (
-    error: unknown
+  error: unknown
   ) {
 
     logger.error(
