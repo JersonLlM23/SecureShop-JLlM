@@ -1,0 +1,1 @@
+{"version":3,"file":"update-user-role.dto.js","sourceRoot":"","sources":["../../../src/user-roles/dto/update-user-role.dto.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,WAAW,EAAE,MAAM,iBAAiB,CAAC;AAC9C,OAAO,EAAE,iBAAiB,EAAE,MAAM,2BAA2B,CAAC;AAE9D,MAAM,OAAO,iBAAkB,SAAQ,WAAW,CAAC,iBAAiB,CAAC;CAAG"}

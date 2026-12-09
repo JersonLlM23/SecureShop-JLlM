@@ -47,4 +47,16 @@ export const envSchema = z.object({
   JWT_ISSUER: z.string().min(1).default('user-service'),
 
   JWT_AUDIENCE: z.string().min(1).default('secure-shop-api'),
+
+  /*
+   * Comunicación interna entre microservicios
+   */
+  INTERNAL_API_KEY: z
+    .string()
+    .min(32, 'INTERNAL_API_KEY debe tener al menos 32 caracteres'),
+
+  /*
+   * Swagger
+   */
+  ENABLE_SWAGGER: z.enum(['true', 'false']).default('true'),
 });

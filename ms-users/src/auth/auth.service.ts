@@ -54,34 +54,30 @@ export class AuthService implements OnModuleInit {
     }
 
     /*
-     * IMPORTANTE:
-     *
-     * El JWT solamente identifica
-     * al usuario.
-     *
-     * NO almacena roles.
+     * Los roles activos provienen de PostgreSQL
+     * y se incluyen en mayúsculas en el JWT para
+     * que otros microservicios puedan autorizar sin
+     * acceder a user_db.
      */
+    const currentUser = await this.usersService.findActiveWithRoles(user.id);
+
+    const roles = [
+      ...new Set(
+        currentUser?.userRoles
+          ?.filter((userRole) => userRole.estado && userRole.role?.estado)
+          .map((userRole) => userRole.role.rol.toUpperCase()) ?? [],
+      ),
+    ];
+
     const payload: JwtPayload = {
       sub: user.id,
       username: user.username,
+      roles,
       tokenVersion: user.tokenVersion,
       typ: 'access',
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
-
-    /*
-     * Los roles que retornamos al cliente
-     * también salen de PostgreSQL.
-     */
-    const currentUser = await this.usersService.findActiveWithRoles(user.id);
-
-    const roles =
-      currentUser?.userRoles
-
-        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
-
-        .map((userRole) => userRole.role.rol) ?? [];
 
     return {
       accessToken,
@@ -98,7 +94,7 @@ export class AuthService implements OnModuleInit {
 
         email: user.email,
 
-        roles: [...new Set(roles)],
+        roles,
       },
     };
   }

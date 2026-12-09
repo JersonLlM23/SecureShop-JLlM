@@ -83,14 +83,24 @@ async function bootstrap() {
   });
 
   /*
-   * Swagger solo en desarrollo.
+   * Swagger habilitado en desarrollo o cuando ENABLE_SWAGGER=true.
    */
-  if (nodeEnv !== 'production') {
+  const enableSwagger = config.get<string>('ENABLE_SWAGGER') === 'true';
+
+  if (nodeEnv !== 'production' || enableSwagger) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('User Service')
       .setDescription('Microservicio de usuarios y roles')
       .setVersion('1.0')
       .addBearerAuth()
+      .addApiKey(
+        {
+          type: 'apiKey',
+          name: 'x-internal-key',
+          in: 'header',
+        },
+        'internal-api-key',
+      )
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
@@ -101,8 +111,10 @@ async function bootstrap() {
   const port = config.get<number>('PORT') ?? 3001;
   await app.listen(port);
   console.log(`User Service: http://localhost:${port}/api/v1`);
-  if (nodeEnv !== 'production') {
+  if (nodeEnv !== 'production' || enableSwagger) {
     console.log(`Swagger: http://localhost:${port}/docs`);
+  }
+  if (nodeEnv !== 'production') {
     console.log(`Login: http://localhost:${port}/api/v1/auth/login`);
     console.log(`Health: http://localhost:${port}/api/v1/health`);
   }

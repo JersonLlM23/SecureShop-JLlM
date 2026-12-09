@@ -20,7 +20,16 @@ import { AppController } from './app.controller.js';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
-      validationSchema: envSchema,
+      validate: (config: Record<string, unknown>) => {
+        const parsed = envSchema.safeParse(config);
+        if (!parsed.success) {
+          const issues = parsed.error.issues
+            .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+            .join('; ');
+          throw new Error(`Variables de entorno inválidas: ${issues}`);
+        }
+        return parsed.data;
+      },
     }),
 
     TypeOrmModule.forRootAsync({
