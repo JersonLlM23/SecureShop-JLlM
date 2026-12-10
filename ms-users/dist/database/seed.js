@@ -40,9 +40,9 @@ const usersSeed = [
     },
     {
         cedula: '1700000003',
-        nombres: 'Carlos',
-        apellidos: 'Chacalán',
-        fechaNacimiento: '1995-01-01',
+        nombres: 'Nataly',
+        apellidos: 'Grefa',
+        fechaNacimiento: '2005-02-07',
         username: 'nataly',
         email: 'nataly@secureshop.ec',
         telefono: '0990000003',
