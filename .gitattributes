@@ -1,0 +1,2 @@
+# Scripts de shell siempre con terminaciones LF (portabilidad Linux/macOS)
+*.sh text eol=lf

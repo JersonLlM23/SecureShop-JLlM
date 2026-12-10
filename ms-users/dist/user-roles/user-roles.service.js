@@ -12,23 +12,38 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 import { ConflictException, Injectable, NotFoundException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { DataSource, QueryFailedError, Repository, } from 'typeorm';
 import { RolesService } from '../roles/roles.service.js';
 import { UsersService } from '../users/users.service.js';
+import { RoleAuditLog, } from './entities/role-audit-log.entity.js';
 import { UserRole } from './entities/user-role.entity.js';
+const isUniqueViolation = (error) => error instanceof QueryFailedError &&
+    error.driverError?.code === '23505';
 let UserRolesService = class UserRolesService {
     userRolesRepository;
+    dataSource;
     usersService;
     rolesService;
-    constructor(userRolesRepository, usersService, rolesService) {
+    constructor(userRolesRepository, dataSource, usersService, rolesService) {
         this.userRolesRepository = userRolesRepository;
+        this.dataSource = dataSource;
         this.usersService = usersService;
         this.rolesService = rolesService;
     }
-    async create(dto) {
+    async recordAudit(manager, input) {
+        const repository = manager.getRepository(RoleAuditLog);
+        await repository.save(repository.create({
+            actorUserId: input.actorUserId,
+            targetUserId: input.targetUserId,
+            roleId: input.roleId,
+            accion: input.accion,
+            requestId: input.requestId ?? null,
+        }));
+    }
+    async assertUserAndRole(userId, roleId) {
         const [userExists, roleExists] = await Promise.all([
-            this.usersService.exists(dto.userId),
-            this.rolesService.exists(dto.roleId),
+            this.usersService.exists(userId),
+            this.rolesService.exists(roleId),
         ]);
         if (!userExists) {
             throw new NotFoundException('Usuario no encontrado');
@@ -36,13 +51,25 @@ let UserRolesService = class UserRolesService {
         if (!roleExists) {
             throw new NotFoundException('Rol no encontrado');
         }
+    }
+    async create(dto, actorUserId, requestId) {
+        await this.assertUserAndRole(dto.userId, dto.roleId);
         const relation = this.userRolesRepository.create(dto);
         try {
-            return await this.userRolesRepository.save(relation);
+            return await this.dataSource.transaction(async (manager) => {
+                const saved = await manager.save(relation);
+                await this.recordAudit(manager, {
+                    actorUserId,
+                    targetUserId: dto.userId,
+                    roleId: dto.roleId,
+                    accion: 'ASSIGN',
+                    requestId,
+                });
+                return saved;
+            });
         }
         catch (error) {
-            if (error instanceof QueryFailedError &&
-                error.driverError?.code === '23505') {
+            if (isUniqueViolation(error)) {
                 throw new ConflictException('El usuario ya posee este rol');
             }
             throw error;
@@ -65,20 +92,30 @@ let UserRolesService = class UserRolesService {
             },
         });
     }
-    async remove(userId, roleId) {
-        const result = await this.userRolesRepository.delete({
-            userId,
-            roleId,
+    async remove(userId, roleId, actorUserId, requestId) {
+        await this.dataSource.transaction(async (manager) => {
+            const result = await manager.delete(UserRole, {
+                userId,
+                roleId,
+            });
+            if (!result.affected) {
+                throw new NotFoundException('La asignación usuario-rol no existe');
+            }
+            await this.recordAudit(manager, {
+                actorUserId,
+                targetUserId: userId,
+                roleId,
+                accion: 'REVOKE',
+                requestId,
+            });
         });
-        if (!result.affected) {
-            throw new NotFoundException('La asignación usuario-rol no existe');
-        }
     }
 };
 UserRolesService = __decorate([
     Injectable(),
     __param(0, InjectRepository(UserRole)),
     __metadata("design:paramtypes", [Repository,
+        DataSource,
         UsersService,
         RolesService])
 ], UserRolesService);

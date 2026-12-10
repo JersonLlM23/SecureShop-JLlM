@@ -10,8 +10,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Req, } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../auth/decorators/current-user/current-user.decorator.js';
 import { CreateUserRoleDto } from './dto/create-user-role.dto.js';
 import { UserRolesService } from './user-roles.service.js';
 import { Roles } from '../auth/decorators/roles/roles.decorator.js';
@@ -20,14 +21,14 @@ let UserRolesController = class UserRolesController {
     constructor(userRolesService) {
         this.userRolesService = userRolesService;
     }
-    create(dto) {
-        return this.userRolesService.create(dto);
+    create(dto, user, request) {
+        return this.userRolesService.create(dto, user.userId, request.requestId);
     }
     findByUser(userId) {
         return this.userRolesService.findByUser(userId);
     }
-    async remove(userId, roleId) {
-        await this.userRolesService.remove(userId, roleId);
+    async remove(userId, roleId, user, request) {
+        await this.userRolesService.remove(userId, roleId, user.userId, request.requestId);
     }
 };
 __decorate([
@@ -40,8 +41,10 @@ __decorate([
         },
     }),
     __param(0, Body()),
+    __param(1, CurrentUser()),
+    __param(2, Req()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [CreateUserRoleDto]),
+    __metadata("design:paramtypes", [CreateUserRoleDto, Object, Object]),
     __metadata("design:returntype", void 0)
 ], UserRolesController.prototype, "create", null);
 __decorate([
@@ -64,8 +67,10 @@ __decorate([
     __param(1, Param('roleId', new ParseUUIDPipe({
         version: '4',
     }))),
+    __param(2, CurrentUser()),
+    __param(3, Req()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:paramtypes", [String, String, Object, Object]),
     __metadata("design:returntype", Promise)
 ], UserRolesController.prototype, "remove", null);
 UserRolesController = __decorate([
