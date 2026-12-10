@@ -1,0 +1,57 @@
+-- ============================================================
+-- SecureShop - order_db: Extensiones y Esquema Base
+-- ============================================================
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS postgres_fdw;
+
+CREATE TABLE IF NOT EXISTS public.orders (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL,
+  estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'
+    CONSTRAINT chk_orders_estado CHECK (estado IN ('PENDIENTE', 'APROBADA', 'RECHAZADA', 'CANCELADA')),
+  total NUMERIC(12, 2) NOT NULL DEFAULT 0
+    CONSTRAINT chk_orders_total CHECK (total >= 0),
+  aprobado_por UUID NULL,
+  fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  fecha_actualizacion TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_user_id
+  ON public.orders (user_id);
+
+CREATE TABLE IF NOT EXISTS public.order_items (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  order_id UUID NOT NULL
+    CONSTRAINT fk_order_items_order
+      REFERENCES public.orders (id)
+      ON DELETE CASCADE,
+  product_id UUID NOT NULL,
+  cantidad INTEGER NOT NULL
+    CONSTRAINT chk_order_items_cantidad CHECK (cantidad > 0),
+  precio_unitario NUMERIC(12, 2) NOT NULL
+    CONSTRAINT chk_order_items_precio_unitario CHECK (precio_unitario > 0),
+  subtotal NUMERIC(12, 2) NOT NULL
+    CONSTRAINT chk_order_items_subtotal CHECK (subtotal > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id
+  ON public.order_items (order_id);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_product_id
+  ON public.order_items (product_id);
+
+-- Tabla append-only para trazabilidad y no repudio (CWE-778)
+CREATE TABLE IF NOT EXISTS public.order_audit_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  order_id UUID NOT NULL,
+  actor_user_id UUID NOT NULL,
+  accion VARCHAR(50) NOT NULL,
+  estado_anterior VARCHAR(20),
+  estado_nuevo VARCHAR(20),
+  request_id VARCHAR(100),
+  fecha_evento TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_audit_logs_order_id
+  ON public.order_audit_logs (order_id);

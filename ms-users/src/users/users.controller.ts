@@ -10,9 +10,13 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 
+import { ApiOperation, ApiSecurity } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { Public } from '../auth/decorators/public/public.decorator.js';
+import { InternalApiKeyGuard } from '../auth/guards/internal-api-key.guard.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
@@ -77,6 +81,25 @@ export class UsersController {
   @Patch('me')
   updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.userId, dto);
+  }
+
+  @Public()
+  @UseGuards(InternalApiKeyGuard)
+  @ApiSecurity('internal-api-key')
+  @ApiOperation({
+    summary: 'Validación interna de usuario activo para otros microservicios',
+  })
+  @Get('internal/:id')
+  findInternalById(
+    @Param(
+      'id',
+      new ParseUUIDPipe({
+        version: '4',
+      }),
+    )
+    id: string,
+  ) {
+    return this.usersService.findInternalById(id);
   }
 
   @Get(':id')

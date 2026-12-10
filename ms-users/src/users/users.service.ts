@@ -129,6 +129,30 @@ export class UsersService {
     return this.getProfile(id);
   }
 
+  async findInternalById(id: string) {
+    const user = await this.findActiveWithRoles(id);
+
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const roles = [
+      ...new Set(
+        user.userRoles
+          ?.filter((userRole) => userRole.estado && userRole.role?.estado)
+          .map((userRole) => userRole.role.rol.toUpperCase()) ?? [],
+      ),
+    ];
+
+    return {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      estado: user.estado,
+      roles,
+    };
+  }
+
   async findAll(pagination: PaginationQueryDto) {
     const { page, limit } = pagination;
 

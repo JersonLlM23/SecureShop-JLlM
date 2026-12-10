@@ -41,8 +41,8 @@ const logger =
 
 const rolesSeed = [
   'ADMIN',
-  'CLIENTE',
   'OPERADOR',
+  'CLIENTE',
 ] as const;
 
 /*
@@ -52,88 +52,42 @@ const rolesSeed = [
  */
 
 const usersSeed = [
-
   {
-    cedula: '1712345675',
-    nombres: 'Juan Carlos',
-    apellidos: 'Pérez López',
-    fechaNacimiento: '1990-05-15',
-    username: 'jperez',
-    email: 'jperez@example.com',
-    telefono: '0991000001',
-    password: 'ClaveSegura2026!',
+    cedula: '1700000001',
+    nombres: 'Administrador',
+    apellidos: 'SecureShop',
+    fechaNacimiento: '1990-01-01',
+    username: 'admin',
+    email: 'admin@secureshop.ec',
+    telefono: '0990000001',
+    password: 'AdminSeguro2026!',
     estado: true,
-
-    roles: [
-      'ADMIN',
-    ],
+    roles: ['ADMIN'],
   },
-
   {
-    cedula: '1723456784',
-    nombres: 'María Fernanda',
-    apellidos: 'Gómez Ruiz',
-    fechaNacimiento: '1992-08-20',
-    username: 'mgomez',
-    email: 'mgomez@example.com',
-    telefono: '0991000002',
-    password: 'ClaveSegura2026!',
+    cedula: '1700000002',
+    nombres: 'Operador',
+    apellidos: 'SecureShop',
+    fechaNacimiento: '1992-01-01',
+    username: 'operador',
+    email: 'operador@secureshop.ec',
+    telefono: '0990000002',
+    password: 'OperadorSeguro2026!',
     estado: true,
-
-    roles: [
-      'CLIENTE',
-    ],
+    roles: ['OPERADOR'],
   },
-
   {
-    cedula: '0503495350',
-    nombres: 'Carlos Andrés',
-    apellidos: 'Vega Torres',
-    fechaNacimiento: '1988-11-10',
-    username: 'cvega',
-    email: 'cvega@example.com',
-    telefono: '0991000003',
-    password: 'ClaveSegura2026!',
+    cedula: '1700000003',
+    nombres: 'Carlos',
+    apellidos: 'Chacalán',
+    fechaNacimiento: '1995-01-01',
+    username: 'chacalan',
+    email: 'chacalan@secureshop.ec',
+    telefono: '0990000003',
+    password: 'ClienteSeguro2026!',
     estado: true,
-
-    roles: [
-      'CLIENTE',
-      'OPERADOR',
-    ],
+    roles: ['CLIENTE'],
   },
-
-  {
-    cedula: '1102345673',
-    nombres: 'Ana Lucía',
-    apellidos: 'Mendoza Silva',
-    fechaNacimiento: '1995-03-25',
-    username: 'amendoza',
-    email: 'amendoza@example.com',
-    telefono: '0991000004',
-    password: 'ClaveSegura2026!',
-    estado: true,
-
-    roles: [
-      'OPERADOR',
-    ],
-  },
-
-  {
-    cedula: '0912345675',
-    nombres: 'Luis Alberto',
-    apellidos: 'Castro Molina',
-    fechaNacimiento: '1998-07-12',
-    username: 'lcastro',
-    email: 'lcastro@example.com',
-    telefono: '0991000005',
-    password: 'ClaveSegura2026!',
-    estado: true,
-
-    roles: [
-      'CLIENTE',
-    ],
-  },
-
 ] as const;
 
 /*
@@ -817,12 +771,20 @@ async function seed(): Promise<void> {
       `Asignaciones usuario-rol: ${totalUserRoles}`,
     );
 
+    logger.log('----------------------------------------');
+    logger.log('Credenciales de prueba disponibles:');
+    for (const userData of usersSeed) {
+      logger.log(
+        `  [${userData.roles.join(', ')}] username=${userData.username} | email=${userData.email} | password=${userData.password}`,
+      );
+    }
+
     logger.log(
       '========================================',
     );
 
   } catch (
-    error: unknown
+  error: unknown
   ) {
 
     logger.error(

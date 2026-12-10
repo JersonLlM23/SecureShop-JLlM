@@ -8,12 +8,20 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
 } from '@nestjs/common';
 
 import { Throttle } from '@nestjs/throttler';
+import { Request } from 'express';
+import { CurrentUser } from '../auth/decorators/current-user/current-user.decorator.js';
+import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user/authenticated-user.interface.js';
 import { CreateUserRoleDto } from './dto/create-user-role.dto.js';
 import { UserRolesService } from './user-roles.service.js';
 import { Roles } from '../auth/decorators/roles/roles.decorator.js';
+
+type RequestWithId = Request & {
+  requestId?: string;
+};
 
 @Controller('user-roles')
 export class UserRolesController {
@@ -30,8 +38,10 @@ export class UserRolesController {
   create(
     @Body()
     dto: CreateUserRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: RequestWithId,
   ) {
-    return this.userRolesService.create(dto);
+    return this.userRolesService.create(dto, user.userId, request.requestId);
   }
 
   @Get('user/:userId')
@@ -67,7 +77,16 @@ export class UserRolesController {
       }),
     )
     roleId: string,
+
+    @CurrentUser() user: AuthenticatedUser,
+
+    @Req() request: RequestWithId,
   ): Promise<void> {
-    await this.userRolesService.remove(userId, roleId);
+    await this.userRolesService.remove(
+      userId,
+      roleId,
+      user.userId,
+      request.requestId,
+    );
   }
 }
