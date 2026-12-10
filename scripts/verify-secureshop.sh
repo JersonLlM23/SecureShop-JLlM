@@ -146,6 +146,9 @@ expect "Health agregado responde 200" 200
 api GET "/products/internal/00000000-0000-4000-8000-000000000000"
 expect "Ruta interna bloqueada por el Gateway (403)" 403
 
+api GET "/orders"
+expect "Rechazo sin autenticacion GET /orders -> 401" 401
+
 HEADERS="$(curl -s -D - -o /dev/null "$BASE/health")"
 printf '%s' "$HEADERS" | grep -qi '^X-Content-Type-Options: nosniff' && NOSNIFF=1 || NOSNIFF=0
 check "Cabecera X-Content-Type-Options: nosniff" "$NOSNIFF"

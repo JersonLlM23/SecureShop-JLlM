@@ -172,7 +172,7 @@ de `orders-postgres` y consulta las bases remotas en tiempo real.
 
 ## Integrantes del Equipo y Aportes
 
-**Jerson Llumiquinga M — proyecto individual. No hay pareja; desarrollé y probé el proyecto completo en forma individual.**
+**Jerson Stiven Llumiquinga Moreno — proyecto individual. No hay pareja; desarrollé y probé el proyecto completo en forma individual.**
 
 Aportes realizados:
 

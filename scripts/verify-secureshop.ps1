@@ -157,6 +157,9 @@ Test-Case 'Health agregado responde 200' $health 200
 $internal = Invoke-Api -Method GET -Path '/products/internal/00000000-0000-4000-8000-000000000000'
 Test-Case 'Ruta interna bloqueada por el Gateway (403)' $internal 403
 
+$unauth = Invoke-Api -Method GET -Path '/orders'
+Test-Case 'Rechazo sin autenticacion GET /orders -> 401' $unauth 401
+
 $security = Invoke-Api -Method GET -Path '/health'
 $nosniff = $security.Headers['X-Content-Type-Options']
 $nosniffValue = if ($nosniff -is [array]) { $nosniff[0] } else { $nosniff }
@@ -432,19 +435,26 @@ if ($null -ne $clienteRole -and $null -ne $operadorRole) {
 Write-Host ''
 Write-Host '[fdw] restriccion directa en order_db'
 
-$fdwOutput = Get-Content -Raw database/test-fdw-security.sql | & docker compose exec -T orders-postgres psql -U order_app -d order_db 2>&1
+# El ERROR de PostgreSQL se escribe por stderr; con 'Stop' dispararia
+# NativeCommandError y abortaria el script. Se captura como texto.
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+
+$fdwOutput = Get-Content -Raw database/test-fdw-security.sql | & docker compose exec -T orders-postgres psql -U order_app -d order_db -v VERBOSITY=verbose 2>&1
 $fdwText = ($fdwOutput | Out-String)
 Write-Result 'FDW rechaza usuario inexistente (23503)' ($fdwText -match '23503') 'no se encontró SQLSTATE 23503'
 
 $productForStock = Get-OrdersDbScalar 'SELECT id::text FROM public.fdw_products WHERE estado = TRUE AND fecha_eliminacion IS NULL ORDER BY id LIMIT 1;'
 if ($productForStock) {
-    $stockOutput = & docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$productForStock', 999999, 1.00, 999999.00);" 2>&1
+    $stockOutput = & docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -v VERBOSITY=verbose -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$productForStock', 999999, 1.00, 999999.00);" 2>&1
     $stockText = ($stockOutput | Out-String)
-    Write-Result 'FDW rechaza stock insuficiente (23514)' ($stockText -match '23514') 'no se encontró SQLSTATE 23514'
+    Write-Result 'FDW rechaza stock insuficiente (23514)' ($stockText -match '23514|Stock insuficiente') 'no se encontró SQLSTATE 23514'
 }
 else {
     Write-Result 'FDW rechaza stock insuficiente (23514)' $false 'no se encontró producto activo remoto'
 }
+
+$ErrorActionPreference = $previousErrorAction
 
 # ----------------------------------------------------------
 # Resumen
