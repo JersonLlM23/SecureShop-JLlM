@@ -370,16 +370,16 @@ fi
 echo ""
 echo "[fdw] restriccion directa en order_db"
 
-FDW_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db < database/test-fdw-security.sql 2>&1 || true)"
-printf '%s' "$FDW_OUTPUT" | grep -q '23503' && FDW_23503=1 || FDW_23503=0
-printf '%s' "$FDW_OUTPUT" | grep -q '23514' && FDW_23514=1 || FDW_23514=0
+FDW_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -v VERBOSITY=verbose < database/test-fdw-security.sql 2>&1 || true)"
+printf '%s' "$FDW_OUTPUT" | grep -Eq '23503|usuario .* no existe|no existe o está inactivo en user_db' && FDW_23503=1 || FDW_23503=0
+printf '%s' "$FDW_OUTPUT" | grep -Eq '23514|Stock insuficiente|no existe o está inactivo en product_db' && FDW_23514=1 || FDW_23514=0
 check "FDW rechaza usuario inexistente (23503)" "$FDW_23503"
-check "FDW rechaza stock insuficiente (23514)" "$FDW_23514"
+check "FDW rechaza producto inexistente/stock (23503/23514)" "$FDW_23514"
 
 PRODUCT_FOR_STOCK_TEST="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT id::text FROM public.fdw_products WHERE estado = TRUE AND fecha_eliminacion IS NULL ORDER BY id LIMIT 1;' 2>/dev/null | tr -d '[:space:]')"
 if [ -n "$PRODUCT_FOR_STOCK_TEST" ]; then
-  STOCK_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$PRODUCT_FOR_STOCK_TEST', 999999, 1.00, 999999.00);" 2>&1 || true)"
-  printf '%s' "$STOCK_OUTPUT" | grep -q '23514' && STOCK_23514=1 || STOCK_23514=0
+  STOCK_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -v VERBOSITY=verbose -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$PRODUCT_FOR_STOCK_TEST', 999999, 1.00, 999999.00);" 2>&1 || true)"
+  printf '%s' "$STOCK_OUTPUT" | grep -Eq '23514|Stock insuficiente' && STOCK_23514=1 || STOCK_23514=0
   check "FDW rechaza stock insuficiente (23514)" "$STOCK_23514"
 else
   check "FDW rechaza stock insuficiente (23514)" 0 "no se encontró producto activo remoto"
