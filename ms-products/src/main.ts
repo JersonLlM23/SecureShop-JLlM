@@ -100,6 +100,7 @@ async function bootstrap() {
       .setDescription('Microservicio de productos y categorías')
       .setVersion('1.0')
       .addBearerAuth()
+      .addSecurityRequirements('bearer')
       .addApiKey(
         {
           type: 'apiKey',

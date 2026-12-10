@@ -93,6 +93,7 @@ async function bootstrap() {
       .setDescription('Microservicio de usuarios y roles')
       .setVersion('1.0')
       .addBearerAuth()
+      .addSecurityRequirements('bearer')
       .addApiKey(
         {
           type: 'apiKey',

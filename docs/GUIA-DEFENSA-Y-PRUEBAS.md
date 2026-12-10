@@ -258,7 +258,7 @@ docker compose ps
 curl -s http://localhost:3000/api/v1/health
 ```
 
-### 3.4 Demostración de `postgres_fdw` y triggers (copiar y pegar)
+### 3.4 Demostración de `postgres_fdw` y triggers
 
 Obtener IDs reales:
 
@@ -318,18 +318,3 @@ Ambos validan: health agregado, bloqueo `/internal/`, cabeceras, logins, matriz 
 roles, `forbidNonWhitelisted`, auto-aprobación bloqueada y SoD.
 
 ---
-
-## 4. Checklist rápido de defensa
-
-- [ ] `docker compose up --build -d` levanta todo desde cero (incluso sin `.env`).
-- [ ] `GET /api/v1/health` devuelve `status: ok` para los 3 servicios.
-- [ ] Swagger unificado en `/docs` con las 3 especificaciones.
-- [ ] `ADMIN` recibe `403` al crear producto/orden; `OPERADOR` recibe `403` al
-      crear usuario/orden pero `201` al crear producto.
-- [ ] `CLIENTE` recibe `400` al inyectar `precio`/`userId` y `403` al intentar
-      aprobar su orden.
-- [ ] `OPERADOR` aprueba la orden del cliente (`200`).
-- [ ] Usuario con doble rol no puede auto-aprobar (`403`).
-- [ ] Triggers FDW rechazan `user_id`/`product_id` inexistentes.
-- [ ] `role_audit_logs` registra `ASSIGN` y `REVOKE` con actor, objetivo y timestamp.
-- [ ] `scripts/verify-secureshop.ps1` y `.sh` terminan con `0 FAIL`.

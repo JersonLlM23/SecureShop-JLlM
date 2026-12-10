@@ -95,6 +95,7 @@ async function bootstrap() {
       .setDescription('Microservicio de pedidos y notificaciones SSE')
       .setVersion('1.0')
       .addBearerAuth()
+      .addSecurityRequirements('bearer')
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
