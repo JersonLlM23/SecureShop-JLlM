@@ -10,6 +10,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { seedOrders } from './database/seed.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -109,6 +110,7 @@ async function bootstrap() {
   if (nodeEnv !== 'production' || enableSwagger) {
     console.log(`Swagger: http://localhost:${port}/docs`);
   }
+  await seedOrders(app);
 }
 
 await bootstrap();

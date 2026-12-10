@@ -8,6 +8,7 @@ export interface OrderEvent {
   orderId: string;
   estado: string;
   timestamp: string;
+  userId: string;
 }
 
 @Injectable()

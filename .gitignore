@@ -1,0 +1,17 @@
+# Local environment and secrets
+.env
+**/.env
+*.env.local
+
+# Dependencies and build outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# OS and temporary files
+.DS_Store
+*.tmp
+*.temp
+*.log
+*.pid

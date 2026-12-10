@@ -7,6 +7,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 
 import { Order } from './order.entity.js';
@@ -16,6 +17,7 @@ import { Order } from './order.entity.js';
 })
 @Index('idx_order_items_order_id', ['orderId'])
 @Index('idx_order_items_product_id', ['productId'])
+@Unique('uq_order_items_order_product', ['orderId', 'productId'])
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

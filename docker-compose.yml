@@ -63,6 +63,9 @@ services:
       USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-User_DB_2026_SecurePass!}
       PRODUCTS_DB_USER: ${PRODUCTS_DB_USER:-product_app}
       PRODUCTS_DB_PASSWORD: ${PRODUCTS_DB_PASSWORD:-Product_DB_2026_SecurePass!}
+      USERS_DB_NAME: ${USERS_DB_NAME:-user_db}
+      PRODUCTS_DB_NAME: ${PRODUCTS_DB_NAME:-product_db}
+      ORDERS_SERVICE_PASSWORD: ${ORDERS_SERVICE_PASSWORD:-Order_Service_2026_SecurePass!}
     ports:
       - "127.0.0.1:5435:5432"
     volumes:
@@ -169,8 +172,8 @@ services:
       TRUST_PROXY: "${TRUST_PROXY:-loopback}"
       DB_HOST: "orders-postgres"
       DB_PORT: "5432"
-      DB_USERNAME: "${ORDERS_DB_USER:-order_app}"
-      DB_PASSWORD: "${ORDERS_DB_PASSWORD:-Order_DB_2026_SecurePass!}"
+      DB_USERNAME: "${ORDERS_SERVICE_USER:-orders_service_role}"
+      DB_PASSWORD: "${ORDERS_SERVICE_PASSWORD:-Order_Service_2026_SecurePass!}"
       DB_DATABASE: "${ORDERS_DB_NAME:-order_db}"
       DB_SSL: "false"
       RATE_LIMIT_TTL_MS: "${RATE_LIMIT_TTL_MS:-60000}"

@@ -129,6 +129,17 @@ function Test-Case {
         ("esperado {0}, obtenido {1}: {2}" -f $Expected, $Response.Status, $Response.Body)
 }
 
+function Get-OrdersDbScalar {
+    param([string]$Query)
+
+    $output = & docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc $Query 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        return $null
+    }
+
+    return (($output | Out-String).Trim())
+}
+
 Write-Host '=============================================================='
 Write-Host ' SecureShop - Verificacion integral de seguridad (API Gateway)'
 Write-Host " Base: $BaseUrl"
@@ -216,6 +227,57 @@ $productBody = @{
     precio      = 12.5
     stock       = 5
     categoryId  = $categoryId
+}
+
+# ----------------------------------------------------------
+# Prueba repetible de rollback y estado final
+# ----------------------------------------------------------
+Write-Host ''
+Write-Host '[rollback] fallo controlado con dos items y verificacion de estado'
+
+$rollbackStockInitial = [string]$products.Json.data[0].stock
+$rollbackOrdersInitial = Get-OrdersDbScalar 'SELECT count(*) FROM public.orders;'
+$rollbackItemsInitial = Get-OrdersDbScalar 'SELECT count(*) FROM public.order_items;'
+
+if ([string]::IsNullOrWhiteSpace($rollbackStockInitial) -or
+    [string]::IsNullOrWhiteSpace($rollbackOrdersInitial) -or
+    [string]::IsNullOrWhiteSpace($rollbackItemsInitial)) {
+    Write-Result 'captura estado inicial rollback' $false `
+        ("stock={0} orders={1} items={2}" -f $rollbackStockInitial, $rollbackOrdersInitial, $rollbackItemsInitial)
+}
+else {
+    Write-Result 'captura estado inicial rollback' $true ''
+
+    $rollbackBody = @{
+        items = @(
+            @{ productId = $productId; cantidad = 1 }
+            @{ productId = '00000000-0000-4000-8000-000000000888'; cantidad = 1 }
+        )
+    }
+    $rollbackResponse = Invoke-Api -Method POST -Path '/orders' -Token $clienteToken -Body $rollbackBody
+    $controlledReject = @(400, 404, 409) -contains $rollbackResponse.Status
+    Write-Result 'creacion parcial rechazada con error controlado' $controlledReject `
+        ("esperado 400/404/409, obtenido {0}: {1}" -f $rollbackResponse.Status, $rollbackResponse.Body)
+
+    $rollbackOrdersFinal = Get-OrdersDbScalar 'SELECT count(*) FROM public.orders;'
+    $rollbackItemsFinal = Get-OrdersDbScalar 'SELECT count(*) FROM public.order_items;'
+
+    Write-Result 'rollback mantiene conteo inicial de orders' `
+        ($rollbackOrdersFinal -eq $rollbackOrdersInitial) `
+        ("inicial={0} final={1}" -f $rollbackOrdersInitial, $rollbackOrdersFinal)
+    Write-Result 'rollback mantiene conteo inicial de order_items' `
+        ($rollbackItemsFinal -eq $rollbackItemsInitial) `
+        ("inicial={0} final={1}" -f $rollbackItemsInitial, $rollbackItemsFinal)
+
+    $rollbackProducts = Invoke-Api -Method GET -Path '/products?limit=10' -Token $clienteToken
+    $rollbackStockFinal = if ($rollbackProducts.Status -eq 200 -and $rollbackProducts.Json.data) {
+        [string]$rollbackProducts.Json.data[0].stock
+    } else {
+        $null
+    }
+    Write-Result 'rollback mantiene stock intacto' `
+        ($rollbackStockFinal -eq $rollbackStockInitial) `
+        ("inicial={0} final={1}" -f $rollbackStockInitial, $rollbackStockFinal)
 }
 
 # ----------------------------------------------------------
@@ -362,6 +424,26 @@ if ($null -ne $clienteRole -and $null -ne $operadorRole) {
     else {
         Write-Result 'usuario dual creado/disponible' $false 'sin id de usuario'
     }
+}
+
+# ----------------------------------------------------------
+# Restricción directa BD mediante postgres_fdw
+# ----------------------------------------------------------
+Write-Host ''
+Write-Host '[fdw] restriccion directa en order_db'
+
+$fdwOutput = Get-Content -Raw database/test-fdw-security.sql | & docker compose exec -T orders-postgres psql -U order_app -d order_db 2>&1
+$fdwText = ($fdwOutput | Out-String)
+Write-Result 'FDW rechaza usuario inexistente (23503)' ($fdwText -match '23503') 'no se encontró SQLSTATE 23503'
+
+$productForStock = Get-OrdersDbScalar 'SELECT id::text FROM public.fdw_products WHERE estado = TRUE AND fecha_eliminacion IS NULL ORDER BY id LIMIT 1;'
+if ($productForStock) {
+    $stockOutput = & docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$productForStock', 999999, 1.00, 999999.00);" 2>&1
+    $stockText = ($stockOutput | Out-String)
+    Write-Result 'FDW rechaza stock insuficiente (23514)' ($stockText -match '23514') 'no se encontró SQLSTATE 23514'
+}
+else {
+    Write-Result 'FDW rechaza stock insuficiente (23514)' $false 'no se encontró producto activo remoto'
 }
 
 # ----------------------------------------------------------

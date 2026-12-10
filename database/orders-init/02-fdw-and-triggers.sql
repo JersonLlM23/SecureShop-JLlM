@@ -7,51 +7,78 @@
 \getenv users_db_password USERS_DB_PASSWORD
 \getenv products_db_user PRODUCTS_DB_USER
 \getenv products_db_password PRODUCTS_DB_PASSWORD
+\getenv users_db_name USERS_DB_NAME
+\getenv products_db_name PRODUCTS_DB_NAME
 
 -- 1. Servidores foráneos hacia user_db y product_db
 CREATE SERVER IF NOT EXISTS users_server
   FOREIGN DATA WRAPPER postgres_fdw
-  OPTIONS (host 'users-postgres', port '5432', dbname 'user_db');
+  OPTIONS (host 'users-postgres', port '5432', dbname :'users_db_name');
 
 CREATE SERVER IF NOT EXISTS products_server
   FOREIGN DATA WRAPPER postgres_fdw
-  OPTIONS (host 'products-postgres', port '5432', dbname 'product_db');
+  OPTIONS (host 'products-postgres', port '5432', dbname :'products_db_name');
 
--- 2. Mapeo de credenciales para el usuario propietario de order_db
+-- 2. Mapeo de credenciales para el propietario y el rol de aplicación
 DROP USER MAPPING IF EXISTS FOR CURRENT_USER SERVER users_server;
+
 CREATE USER MAPPING FOR CURRENT_USER
   SERVER users_server
   OPTIONS (user :'users_db_user', password :'users_db_password');
 
 DROP USER MAPPING IF EXISTS FOR CURRENT_USER SERVER products_server;
+
 CREATE USER MAPPING FOR CURRENT_USER
+  SERVER products_server
+  OPTIONS (user :'products_db_user', password :'products_db_password');
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'orders_service_role') THEN
+    EXECUTE 'DROP USER MAPPING IF EXISTS FOR orders_service_role SERVER users_server';
+    EXECUTE 'CREATE USER MAPPING FOR orders_service_role SERVER users_server OPTIONS (user ''PLACEHOLDER'', password ''PLACEHOLDER'')';
+  END IF;
+END
+$$;
+
+ALTER USER MAPPING FOR orders_service_role SERVER users_server
+  OPTIONS (SET user :'users_db_user', SET password :'users_db_password');
+
+DROP USER MAPPING IF EXISTS FOR orders_service_role SERVER products_server;
+CREATE USER MAPPING FOR orders_service_role
   SERVER products_server
   OPTIONS (user :'products_db_user', password :'products_db_password');
 
 -- 3. Tablas foráneas en el esquema public de order_db
 DROP FOREIGN TABLE IF EXISTS public.fdw_users;
-CREATE FOREIGN TABLE public.fdw_users (
-  id UUID NOT NULL,
-  username VARCHAR NOT NULL,
-  estado BOOLEAN NOT NULL,
-  fecha_eliminacion TIMESTAMP NULL
-)
-SERVER users_server
-OPTIONS (schema_name 'public', table_name 'users');
+
+CREATE FOREIGN
+TABLE public.fdw_users (
+    id UUID NOT NULL,
+    username VARCHAR NOT NULL,
+    estado BOOLEAN NOT NULL,
+    fecha_eliminacion TIMESTAMP NULL
+) SERVER users_server OPTIONS (
+    schema_name 'public',
+    table_name 'users'
+);
 
 DROP FOREIGN TABLE IF EXISTS public.fdw_products;
-CREATE FOREIGN TABLE public.fdw_products (
-  id UUID NOT NULL,
-  nombre VARCHAR NOT NULL,
-  precio NUMERIC(12, 2) NOT NULL,
-  stock INTEGER NOT NULL,
-  estado BOOLEAN NOT NULL,
-  fecha_eliminacion TIMESTAMP NULL
-)
-SERVER products_server
-OPTIONS (schema_name 'public', table_name 'products');
 
--- 4. Función Trigger: validar existencia y estado activo del usuario en user_db
+CREATE FOREIGN
+TABLE public.fdw_products (
+    id UUID NOT NULL,
+    nombre VARCHAR NOT NULL,
+    precio NUMERIC(12, 2) NOT NULL,
+    stock INTEGER NOT NULL,
+    estado BOOLEAN NOT NULL,
+    fecha_eliminacion TIMESTAMP NULL
+) SERVER products_server OPTIONS (
+    schema_name 'public',
+    table_name 'products'
+);
+
+-- 4. Función Trigger: validar existencia y estado activo del usuario
 CREATE OR REPLACE FUNCTION public.fn_validar_usuario_orden()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -84,12 +111,13 @@ END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_validar_usuario_orden ON public.orders;
+
 CREATE TRIGGER trg_validar_usuario_orden
   BEFORE INSERT OR UPDATE OF user_id ON public.orders
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_usuario_orden();
 
--- 5. Función Trigger: validar producto activo y stock disponible en product_db
+-- 5. Función Trigger: validar producto activo y stock disponible
 CREATE OR REPLACE FUNCTION public.fn_validar_producto_detalle_orden()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -120,7 +148,7 @@ BEGIN
   END IF;
 
   IF NOT COALESCE(v_stock_suficiente, FALSE) THEN
-    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: Stock insuficiente para el producto % (solicitado: %)',
+    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: Stock insuficiente',
       NEW.product_id,
       NEW.cantidad
       USING ERRCODE = '23514';
@@ -131,6 +159,7 @@ END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_validar_producto_detalle_orden ON public.order_items;
+
 CREATE TRIGGER trg_validar_producto_detalle_orden
   BEFORE INSERT OR UPDATE OF product_id, cantidad ON public.order_items
   FOR EACH ROW

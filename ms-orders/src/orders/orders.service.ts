@@ -222,6 +222,7 @@ export class OrdersService {
       tipo: 'ORDEN_CREADA',
       orderId,
       estado: 'PENDIENTE',
+      userId: user.userId,
     });
 
     return this.findOrderEntity(orderId);
@@ -331,6 +332,7 @@ export class OrdersService {
       tipo: 'ORDEN_ACTUALIZADA',
       orderId: order.id,
       estado: dto.estado,
+      userId: order.userId,
     });
 
     return this.findOrderEntity(order.id);

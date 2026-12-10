@@ -169,3 +169,152 @@ de `orders-postgres` y consulta las bases remotas en tiempo real.
 - Trazabilidad con `X-Request-Id` y auditoría en `product_audit_logs` y
   `order_audit_logs`.
 - Separation of Duties: un operador no puede aprobar sus propias órdenes.
+
+## Integrantes del Equipo y Aportes
+
+**Jerson Llumiquinga M — proyecto individual. No hay pareja; desarrollé y probé el proyecto completo en forma individual.**
+
+Aportes realizados:
+
+- Arquitectura Docker Compose y aislamiento de `user_db`, `product_db` y `order_db`.
+- Implementación de NestJS en API Gateway, usuarios, productos y órdenes.
+- Autenticación Argon2id/JWT, RBAC, guards globales y controles internos.
+- Integridad distribuida con `postgres_fdw`, triggers, auditoría y Separation of Duties.
+- Seeds idempotentes, scripts de verificación Bash/PowerShell y pruebas Swagger.
+
+## Arranque reproducible desde una base vacía
+
+1. Copie `.env.example` a `.env` y ajuste secretos solo para su entorno local.
+2. Cree todas las imágenes y volúmenes desde cero:
+
+```bash
+docker compose -f compose.yaml down -v
+docker compose -f compose.yaml up --build -d
+```
+
+3. Compose espera las bases saludables y inicia los seeds en este orden: `ms-users` → `ms-products` → `ms-orders`. `ms-orders` espera brevemente a los microservicios y crea, solo si `orders` está vacía, una orden `PENDIENTE` y otra `APROBADA` con `nataly` y `operador`.
+4. Confirme el estado:
+
+```bash
+docker compose -f compose.yaml ps
+curl -s http://localhost:3000/api/v1/health
+```
+
+5. Ejecute la batería completa:
+
+```bash
+bash scripts/verify-secureshop.sh
+```
+
+## Ejemplos HTTP JSON
+
+### Login
+
+Solicitud:
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+
+{"identifier":"nataly","password":"ClienteSeguro2026!"}
+```
+
+Respuesta exitosa:
+
+```json
+{
+  "accessToken": "<JWT>",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "<UUID>",
+    "username": "nataly",
+    "email": "nataly@secureshop.ec",
+    "roles": ["CLIENTE"]
+  }
+}
+```
+
+### Crear orden válida
+
+```http
+POST /api/v1/orders
+Authorization: Bearer <JWT_CLIENTE>
+Content-Type: application/json
+
+{"items":[{"productId":"<UUID_PRODUCTO_VALIDO>","cantidad":1}]}
+```
+
+Respuesta `201`:
+
+```json
+{
+  "id": "<UUID_ORDEN>",
+  "userId": "<UUID_NATALY>",
+  "estado": "PENDIENTE",
+  "total": "<TOTAL_OFICIAL>",
+  "items": [{ "productId": "<UUID_PRODUCTO_VALIDO>", "cantidad": 1 }]
+}
+```
+
+### Crear orden rechazada
+
+```json
+{
+  "items": [
+    { "productId": "00000000-0000-4000-8000-000000000888", "cantidad": 1 }
+  ]
+}
+```
+
+Respuesta controlada `400`, `404` o `409`:
+
+```json
+{
+  "statusCode": 404,
+  "message": "Producto 00000000-0000-4000-8000-000000000888 no disponible",
+  "requestId": "<X-REQUEST-ID>"
+}
+```
+
+### Listar órdenes
+
+```http
+GET /api/v1/orders?page=1&limit=20
+Authorization: Bearer <JWT>
+```
+
+Respuesta `200`:
+
+```json
+{
+  "data": [{ "id": "<UUID_ORDEN>", "estado": "PENDIENTE", "total": "<TOTAL>" }],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+}
+```
+
+### Cambiar estado
+
+```http
+PATCH /api/v1/orders/<UUID_ORDEN>/status
+Authorization: Bearer <JWT_OPERADOR>
+Content-Type: application/json
+
+{"estado":"APROBADA"}
+```
+
+Respuesta `200`:
+
+```json
+{ "id": "<UUID_ORDEN>", "estado": "APROBADA", "aprobadoPor": "<UUID_OPERADOR>" }
+```
+
+### Canal SSE
+
+```http
+GET /api/v1/orders/events/stream
+Authorization: Bearer <JWT>
+Accept: text/event-stream
+```
+
+No se acepta `?token=`. Un `CLIENTE` recibe únicamente eventos cuyo `userId` coincida con su sujeto; un `OPERADOR` recibe todos los eventos.

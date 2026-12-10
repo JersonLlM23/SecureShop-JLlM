@@ -22,7 +22,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { Observable, map } from 'rxjs';
+import { Observable, filter, map } from 'rxjs';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/decorators/current-user/current-user.decorator.js';
 import { Public } from '../auth/decorators/public/public.decorator.js';
@@ -79,30 +79,16 @@ export class OrdersController {
     }
   }
 
-  /*
-   * SSE: EventSource no permite enviar cabeceras Authorization,
-   * por eso se acepta el token también vía query (?token=).
-   */
-  @Public()
   @Sse('events/stream')
-  @ApiQuery({
-    name: 'token',
-    required: false,
-    description: 'JWT de acceso cuando no se usa la cabecera Authorization',
-  })
-  @ApiOperation({
-    summary: 'Stream SSE de órdenes creadas o actualizadas',
-  })
-  stream(
-    @Query('token') token: string | undefined,
-    @Headers('authorization') authorization: string | undefined,
-  ): Observable<{ data: string }> {
-    this.assertAuthenticated(token, authorization);
-
+  @Roles('CLIENTE', 'OPERADOR')
+  @ApiOperation({ summary: 'Stream SSE autorizado de órdenes creadas o actualizadas' })
+  stream(@CurrentUser() user: AuthenticatedUser): Observable<{ data: string }> {
     return this.events.stream$.pipe(
-      map((event) => ({
-        data: JSON.stringify(event),
-      })),
+      filter((event) => {
+        const isOperador = (user.roles ?? []).some((role) => role.toUpperCase() === 'OPERADOR');
+        return isOperador || event.userId === user.userId;
+      }),
+      map((event) => ({ data: JSON.stringify(event) })),
     );
   }
 

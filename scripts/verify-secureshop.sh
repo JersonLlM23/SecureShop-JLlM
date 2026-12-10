@@ -205,6 +205,40 @@ ORDER_BODY="$(printf '{"items":[{"productId":"%s","cantidad":1}]}' "$PRODUCT_ID"
 PRODUCT_BODY="$(printf '{"nombre":"Producto Gate %s","descripcion":"Producto de verificacion del API Gateway","precio":12.5,"stock":5,"categoryId":"%s"}' "$(date +%Y%m%d%H%M%S%N)" "$CATEGORY_ID")"
 
 # ----------------------------------------------------------
+# Prueba repetible de rollback y estado final
+# ----------------------------------------------------------
+echo ""
+echo "[rollback] fallo controlado con dos items y verificacion de estado"
+
+ROLLBACK_STOCK_INITIAL="$(jget "$HTTP_BODY" "data.0.stock")"
+ROLLBACK_ORDERS_INITIAL="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT count(*) FROM public.orders;' 2>/dev/null | tr -d '[:space:]')"
+ROLLBACK_ITEMS_INITIAL="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT count(*) FROM public.order_items;' 2>/dev/null | tr -d '[:space:]')"
+
+if [[ -z "$ROLLBACK_STOCK_INITIAL" || -z "$ROLLBACK_ORDERS_INITIAL" || -z "$ROLLBACK_ITEMS_INITIAL" ]]; then
+  check "captura estado inicial rollback" 0 "stock=$ROLLBACK_STOCK_INITIAL orders=$ROLLBACK_ORDERS_INITIAL items=$ROLLBACK_ITEMS_INITIAL"
+else
+  check "captura estado inicial rollback" 1
+
+  ROLLBACK_BODY="$(printf '{"items":[{"productId":"%s","cantidad":1},{"productId":"00000000-0000-4000-8000-000000000888","cantidad":1}]}' "$PRODUCT_ID")"
+  api POST "/orders" "$CLIENTE_TOKEN" "$ROLLBACK_BODY"
+
+  case "$HTTP_STATUS" in
+    400|404|409) check "creacion parcial rechazada con error controlado" 1 ;;
+    *) check "creacion parcial rechazada con error controlado" 0 "esperado 400/404/409, obtenido $HTTP_STATUS: $HTTP_BODY" ;;
+  esac
+
+  ROLLBACK_ORDERS_FINAL="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT count(*) FROM public.orders;' 2>/dev/null | tr -d '[:space:]')"
+  ROLLBACK_ITEMS_FINAL="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT count(*) FROM public.order_items;' 2>/dev/null | tr -d '[:space:]')"
+
+  check "rollback mantiene conteo inicial de orders" "$([[ "$ROLLBACK_ORDERS_FINAL" == "$ROLLBACK_ORDERS_INITIAL" ]] && echo 1 || echo 0)" "inicial=$ROLLBACK_ORDERS_INITIAL final=$ROLLBACK_ORDERS_FINAL"
+  check "rollback mantiene conteo inicial de order_items" "$([[ "$ROLLBACK_ITEMS_FINAL" == "$ROLLBACK_ITEMS_INITIAL" ]] && echo 1 || echo 0)" "inicial=$ROLLBACK_ITEMS_INITIAL final=$ROLLBACK_ITEMS_FINAL"
+
+  api GET "/products?limit=10" "$CLIENTE_TOKEN"
+  ROLLBACK_STOCK_FINAL="$(jget "$HTTP_BODY" "data.0.stock")"
+  check "rollback mantiene stock intacto" "$([[ "$ROLLBACK_STOCK_FINAL" == "$ROLLBACK_STOCK_INITIAL" ]] && echo 1 || echo 0)" "inicial=$ROLLBACK_STOCK_INITIAL final=$ROLLBACK_STOCK_FINAL"
+fi
+
+# ----------------------------------------------------------
 # 2. admin: no puede crear producto ni orden (403)
 # ----------------------------------------------------------
 echo ""
@@ -328,6 +362,27 @@ if [ -n "$CLIENTE_ROLE_ID" ] && [ -n "$OPERADOR_ROLE_ID" ]; then
   else
     check "usuario dual creado/disponible" 0 "sin id de usuario"
   fi
+fi
+
+# ----------------------------------------------------------
+# Restricción directa BD mediante postgres_fdw
+# ----------------------------------------------------------
+echo ""
+echo "[fdw] restriccion directa en order_db"
+
+FDW_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db < database/test-fdw-security.sql 2>&1 || true)"
+printf '%s' "$FDW_OUTPUT" | grep -q '23503' && FDW_23503=1 || FDW_23503=0
+printf '%s' "$FDW_OUTPUT" | grep -q '23514' && FDW_23514=1 || FDW_23514=0
+check "FDW rechaza usuario inexistente (23503)" "$FDW_23503"
+check "FDW rechaza stock insuficiente (23514)" "$FDW_23514"
+
+PRODUCT_FOR_STOCK_TEST="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -tAc 'SELECT id::text FROM public.fdw_products WHERE estado = TRUE AND fecha_eliminacion IS NULL ORDER BY id LIMIT 1;' 2>/dev/null | tr -d '[:space:]')"
+if [ -n "$PRODUCT_FOR_STOCK_TEST" ]; then
+  STOCK_OUTPUT="$(docker compose exec -T orders-postgres psql -U order_app -d order_db -v ON_ERROR_STOP=0 -c "INSERT INTO public.order_items (order_id, product_id, cantidad, precio_unitario, subtotal) VALUES ('00000000-0000-4000-8000-000000000001', '$PRODUCT_FOR_STOCK_TEST', 999999, 1.00, 999999.00);" 2>&1 || true)"
+  printf '%s' "$STOCK_OUTPUT" | grep -q '23514' && STOCK_23514=1 || STOCK_23514=0
+  check "FDW rechaza stock insuficiente (23514)" "$STOCK_23514"
+else
+  check "FDW rechaza stock insuficiente (23514)" 0 "no se encontró producto activo remoto"
 fi
 
 # ----------------------------------------------------------
