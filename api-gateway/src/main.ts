@@ -2,7 +2,7 @@ import { Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 import type {
   ErrorRequestHandler,
@@ -167,34 +167,47 @@ async function bootstrap() {
   const enableSwagger = config.get<string>('ENABLE_SWAGGER') === 'true';
 
   if (nodeEnv !== 'production' || enableSwagger) {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('SecureShop API Gateway')
-      .setDescription(
-        'Punto de entrada único para ms-users, ms-products y ms-orders',
-      )
-      .setVersion('1.0')
-      .build();
-
-    const document = SwaggerModule.createDocument(app, swaggerConfig);
-
-    SwaggerModule.setup('docs', app, document, {
+    /*
+     * Se pasa `undefined` como documento para que Swagger UI cargue
+     * la spec exclusivamente desde `urls`. Un `OpenAPIObject` inline
+     * sobreescribe la selección y oculta el desplegable superior.
+     */
+    SwaggerModule.setup('docs', app, undefined as any, {
+      explorer: true,
       swaggerOptions: {
         urls: [
-          {
-            url: '/docs-json/users',
-            name: 'User Service (ms-users)',
-          },
-          {
-            url: '/docs-json/products',
-            name: 'Product Service (ms-products)',
-          },
-          {
-            url: '/docs-json/orders',
-            name: 'Order Service (ms-orders)',
-          },
+          { url: '/docs-json/users', name: 'User Service (ms-users)' },
+          { url: '/docs-json/products', name: 'Product Service (ms-products)' },
+          { url: '/docs-json/orders', name: 'Order Service (ms-orders)' },
         ],
         'urls.primaryName': 'User Service (ms-users)',
+        queryConfigEnabled: true,
       },
+      /*
+       * Swagger UI solo conoce `urls.primaryName`; traducimos el
+       * parámetro `?url=/docs-json/...` a la definición equivalente
+       * antes de que se inicialice la UI.
+       */
+      customJsStr: `
+        (function () {
+          var definitions = {
+            '/docs-json/users': 'User Service (ms-users)',
+            '/docs-json/products': 'Product Service (ms-products)',
+            '/docs-json/orders': 'Order Service (ms-orders)',
+          };
+          var params = new URLSearchParams(window.location.search);
+          var target = params.get('url');
+          if (target && definitions[target]) {
+            params.delete('url');
+            params.set('urls.primaryName', definitions[target]);
+            window.history.replaceState(
+              null,
+              '',
+              window.location.pathname + '?' + params.toString(),
+            );
+          }
+        })();
+      `,
     });
   }
 
