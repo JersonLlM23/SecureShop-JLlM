@@ -78,6 +78,18 @@ TABLE public.fdw_products (
     table_name 'products'
 );
 
+-- Permisos FDW para el rol de aplicación (si se conecta con este rol)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'orders_service_role') THEN
+    EXECUTE 'GRANT USAGE ON FOREIGN SERVER users_server TO orders_service_role';
+    EXECUTE 'GRANT USAGE ON FOREIGN SERVER products_server TO orders_service_role';
+    EXECUTE 'GRANT SELECT ON TABLE public.fdw_users TO orders_service_role';
+    EXECUTE 'GRANT SELECT ON TABLE public.fdw_products TO orders_service_role';
+  END IF;
+END
+$$;
+
 -- 4. Función Trigger: validar existencia y estado activo del usuario
 CREATE OR REPLACE FUNCTION public.fn_validar_usuario_orden()
 RETURNS TRIGGER
@@ -148,7 +160,7 @@ BEGIN
   END IF;
 
   IF NOT COALESCE(v_stock_suficiente, FALSE) THEN
-    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: Stock insuficiente',
+    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: Stock insuficiente para producto % (cantidad solicitada: %)',
       NEW.product_id,
       NEW.cantidad
       USING ERRCODE = '23514';

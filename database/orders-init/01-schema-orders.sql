@@ -98,7 +98,7 @@ ALTER ROLE orders_service_role LOGIN;
 -- La contraseña se entrega mediante la variable de entorno de demostración/deployment.
 ALTER ROLE orders_service_role PASSWORD :'orders_service_password';
 
-GRANT CONNECT ON DATABASE current_database() TO orders_service_role;
+DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO orders_service_role', current_database()); END $$;
 GRANT USAGE ON SCHEMA public TO orders_service_role;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.orders TO orders_service_role;
