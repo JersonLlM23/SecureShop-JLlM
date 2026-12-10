@@ -155,7 +155,7 @@ printf '%s' "$HEADERS" | grep -qi '^X-Powered-By:' && POWERED=1 || POWERED=0
 check "X-Powered-By oculto" "$([ "$POWERED" = "1" ] && echo 0 || echo 1)"
 
 # ----------------------------------------------------------
-# 1. Login con admin, operador y chacalan
+# 1. Login con admin, operador y nataly
 # ----------------------------------------------------------
 echo ""
 echo "[1] Login de usuarios base"
@@ -170,8 +170,8 @@ expect "Login operador (200)" 200
 OPERADOR_TOKEN="$(jget "$HTTP_BODY" "accessToken")"
 OPERADOR_ROLES="$(jget "$HTTP_BODY" "user.roles")"
 
-api POST "/auth/login" "" '{"identifier":"chacalan","password":"ClienteSeguro2026!"}'
-expect "Login chacalan CLIENTE (200)" 200
+api POST "/auth/login" "" '{"identifier":"nataly","password":"ClienteSeguro2026!"}'
+expect "Login nataly CLIENTE (200)" 200
 CLIENTE_TOKEN="$(jget "$HTTP_BODY" "accessToken")"
 CLIENTE_ROLES="$(jget "$HTTP_BODY" "user.roles")"
 
@@ -186,7 +186,7 @@ check "admin posee rol ADMIN" "$C"
 printf '%s' "$OPERADOR_ROLES" | grep -q 'OPERADOR' && C=1 || C=0
 check "operador posee rol OPERADOR" "$C"
 printf '%s' "$CLIENTE_ROLES" | grep -q 'CLIENTE' && C=1 || C=0
-check "chacalan posee rol CLIENTE" "$C"
+check "nataly posee rol CLIENTE" "$C"
 
 # ----------------------------------------------------------
 # Datos base: productos iniciales (sembrados)
@@ -233,25 +233,25 @@ api POST "/products" "$OPERADOR_TOKEN" "$PRODUCT_BODY"
 expect "operador POST /products -> 201" 201
 
 # ----------------------------------------------------------
-# 4. chacalan (CLIENTE): orden valida, inyeccion de campos
+# 4. nataly (CLIENTE): orden valida, inyeccion de campos
 #    prohibidos y auto-aprobacion
 # ----------------------------------------------------------
 echo ""
-echo "[4] chacalan CLIENTE: creacion de orden y controles"
+echo "[4] nataly CLIENTE: creacion de orden y controles"
 
 api POST "/orders" "$CLIENTE_TOKEN" "$ORDER_BODY"
-expect "chacalan POST /orders valida -> 201" 201
+expect "nataly POST /orders valida -> 201" 201
 ORDER_ID="$(jget "$HTTP_BODY" "id")"
 
 INJECTED_BODY="$(printf '{"items":[{"productId":"%s","cantidad":1}],"precio":0,"userId":"00000000-0000-4000-8000-000000000000"}' "$PRODUCT_ID")"
 api POST "/orders" "$CLIENTE_TOKEN" "$INJECTED_BODY"
-expect "chacalan POST /orders con precio/userId -> 400" 400
+expect "nataly POST /orders con precio/userId -> 400" 400
 
 if [ -n "$ORDER_ID" ]; then
   api PATCH "/orders/$ORDER_ID/status" "$CLIENTE_TOKEN" '{"estado":"APROBADA"}'
-  expect "chacalan auto-aprobacion -> 403" 403
+  expect "nataly auto-aprobacion -> 403" 403
 else
-  check "chacalan auto-aprobacion -> 403" 0 "no se obtuvo id de la orden"
+  check "nataly auto-aprobacion -> 403" 0 "no se obtuvo id de la orden"
 fi
 
 # ----------------------------------------------------------
@@ -262,9 +262,9 @@ echo "[5] Aprobacion por operador y Separation of Duties"
 
 if [ -n "$ORDER_ID" ]; then
   api PATCH "/orders/$ORDER_ID/status" "$OPERADOR_TOKEN" '{"estado":"APROBADA"}'
-  expect "operador aprueba orden de chacalan -> 200" 200
+  expect "operador aprueba orden de nataly -> 200" 200
 else
-  check "operador aprueba orden de chacalan -> 200" 0 "no se obtuvo id de la orden"
+  check "operador aprueba orden de nataly -> 200" 0 "no se obtuvo id de la orden"
 fi
 
 api GET "/roles?limit=20" "$ADMIN_TOKEN"

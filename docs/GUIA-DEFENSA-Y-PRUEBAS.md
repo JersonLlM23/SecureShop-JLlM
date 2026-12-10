@@ -26,15 +26,15 @@ en vivo con Swagger y SQL.
          host 127.0.0.1:5433  host 127.0.0.1:5434      host 127.0.0.1:5435
 ```
 
-| Contenedor | Puerto host | Base de datos | Responsabilidad |
-|------------|-------------|---------------|-----------------|
-| `api-gateway` | `3000` | — | Único punto de entrada, seguridad perimetral, proxy inverso, Swagger unificado |
-| `ms-users` | `3001` | `user_db` | Usuarios, roles, asignación de roles, autenticación JWT |
-| `ms-products` | `3002` | `product_db` | Categorías, productos y stock |
-| `ms-orders` | `3003` | `order_db` | Órdenes, ítems, auditoría e integridad distribuida vía FDW |
-| `users-postgres` | `127.0.0.1:5433` | `user_db` | PostgreSQL 18 |
-| `products-postgres` | `127.0.0.1:5434` | `product_db` | PostgreSQL 18 |
-| `orders-postgres` | `127.0.0.1:5435` | `order_db` | PostgreSQL 18 + `postgres_fdw` + triggers |
+| Contenedor          | Puerto host      | Base de datos | Responsabilidad                                                                |
+| ------------------- | ---------------- | ------------- | ------------------------------------------------------------------------------ |
+| `api-gateway`       | `3000`           | —             | Único punto de entrada, seguridad perimetral, proxy inverso, Swagger unificado |
+| `ms-users`          | `3001`           | `user_db`     | Usuarios, roles, asignación de roles, autenticación JWT                        |
+| `ms-products`       | `3002`           | `product_db`  | Categorías, productos y stock                                                  |
+| `ms-orders`         | `3003`           | `order_db`    | Órdenes, ítems, auditoría e integridad distribuida vía FDW                     |
+| `users-postgres`    | `127.0.0.1:5433` | `user_db`     | PostgreSQL 18                                                                  |
+| `products-postgres` | `127.0.0.1:5434` | `product_db`  | PostgreSQL 18                                                                  |
+| `orders-postgres`   | `127.0.0.1:5435` | `order_db`    | PostgreSQL 18 + `postgres_fdw` + triggers                                      |
 
 - Red interna: `secureshop-net` (bridge). Los microservicios se resuelven por
   nombre de servicio (`ms-users`, `ms-products`, `ms-orders`).
@@ -70,23 +70,23 @@ productos listos.
 
 ## 2. Métodos y controles de seguridad (STRIDE → CWE → código)
 
-| Amenaza (STRIDE) | Control | CWE | Archivo / código |
-|------------------|---------|-----|------------------|
-| Spoofing | JWT HS256 firmado con `issuer`/`audience`/`typ`; roles y `tokenVersion` en el token | CWE-287 / CWE-290 | `ms-users/src/auth/auth.module.ts`, `ms-users/src/auth/auth.service.ts` |
-| Spoofing | Revocación inmediata de sesión vía `tokenVersion` en logout | CWE-613 | `ms-users/src/auth/strategies/jwt.strategy/jwt.strategy.ts`, `ms-users/src/users/users.service.ts` (`incrementTokenVersion`) |
-| Spoofing | Hash de contraseñas con Argon2id | CWE-916 | `ms-users/src/users/users.service.ts` (`argon2.hash(..., {type: argon2.argon2id})`) |
-| Spoofing | Autenticación servicio-a-servicio con `x-internal-key` en tiempo constante | CWE-290 | `ms-users/src/auth/guards/internal-api-key.guard.ts`, `ms-products/src/auth/guards/internal-api-key.guard.ts` |
-| Elevation of Privilege | RBAC con denegación por defecto (`JwtAuthGuard` + `RolesGuard` globales) | CWE-284 / CWE-285 | `ms-users/src/app.module.ts` (`APP_GUARD`), `ms-users/src/auth/guards/` |
-| Elevation of Privilege | Separation of Duties: doble rol no puede aprobar su propia orden | CWE-269 | `ms-orders/src/orders/orders.service.ts` (`updateStatus`) |
-| Repudiation | Auditoría append-only de asignación/revocación de roles | CWE-223 / CWE-778 | `ms-users/src/user-roles/entities/role-audit-log.entity.ts`, `ms-users/src/user-roles/user-roles.service.ts` |
-| Tampering | Validación estricta de DTOs (`whitelist`, `forbidNonWhitelisted`) | CWE-20 | `ms-users/src/main.ts`, `ms-orders/src/main.ts` |
-| Tampering | Precio y usuario salen del servidor/JWT, nunca del body del cliente | CWE-472 | `ms-orders/src/orders/dto/create-order.dto.ts`, `ms-orders/src/orders/orders.service.ts` |
-| Tampering | Reserva de stock transaccional + compensación HTTP si falla la orden | CWE-362 | `ms-orders/src/orders/orders.service.ts` (`create`, `compensateReservations`), `ms-orders/src/integrations/internal-clients.service.ts` (`releaseProductStock`) |
-| Tampering / Injection | Triggers PL/pgSQL con consultas parametrizadas `EXECUTE ... USING` sobre FDW | CWE-89 / CWE-20 | `database/orders-init/02-fdw-and-triggers.sql` |
-| Information Disclosure | Ownership check en consulta de órdenes | CWE-639 / CWE-862 | `ms-orders/src/orders/orders.service.ts` (`findOne`) |
-| Repudiation | Bitácoras append-only de órdenes, productos y roles | CWE-778 | `ms-orders/src/orders/entities/order-audit-log.entity.ts`, `ms-products/src/products/entities/product-audit-log.entity.ts`, `role-audit-log.entity.ts` |
-| Denial of Service | Rate limiting (100/min global, 10/min login) y payload máx. 256 kb | CWE-770 / CWE-400 | `api-gateway/src/main.ts`, `api-gateway/src/common/middleware/rate-limit.middleware.ts` |
-| Information Disclosure | Bloqueo perimetral de `/internal/` y cabeceras de seguridad | CWE-284 | `api-gateway/src/common/middleware/internal-block.middleware.ts`, `security-headers.middleware.ts` |
+| Amenaza (STRIDE)       | Control                                                                             | CWE               | Archivo / código                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spoofing               | JWT HS256 firmado con `issuer`/`audience`/`typ`; roles y `tokenVersion` en el token | CWE-287 / CWE-290 | `ms-users/src/auth/auth.module.ts`, `ms-users/src/auth/auth.service.ts`                                                                                         |
+| Spoofing               | Revocación inmediata de sesión vía `tokenVersion` en logout                         | CWE-613           | `ms-users/src/auth/strategies/jwt.strategy/jwt.strategy.ts`, `ms-users/src/users/users.service.ts` (`incrementTokenVersion`)                                    |
+| Spoofing               | Hash de contraseñas con Argon2id                                                    | CWE-916           | `ms-users/src/users/users.service.ts` (`argon2.hash(..., {type: argon2.argon2id})`)                                                                             |
+| Spoofing               | Autenticación servicio-a-servicio con `x-internal-key` en tiempo constante          | CWE-290           | `ms-users/src/auth/guards/internal-api-key.guard.ts`, `ms-products/src/auth/guards/internal-api-key.guard.ts`                                                   |
+| Elevation of Privilege | RBAC con denegación por defecto (`JwtAuthGuard` + `RolesGuard` globales)            | CWE-284 / CWE-285 | `ms-users/src/app.module.ts` (`APP_GUARD`), `ms-users/src/auth/guards/`                                                                                         |
+| Elevation of Privilege | Separation of Duties: doble rol no puede aprobar su propia orden                    | CWE-269           | `ms-orders/src/orders/orders.service.ts` (`updateStatus`)                                                                                                       |
+| Repudiation            | Auditoría append-only de asignación/revocación de roles                             | CWE-223 / CWE-778 | `ms-users/src/user-roles/entities/role-audit-log.entity.ts`, `ms-users/src/user-roles/user-roles.service.ts`                                                    |
+| Tampering              | Validación estricta de DTOs (`whitelist`, `forbidNonWhitelisted`)                   | CWE-20            | `ms-users/src/main.ts`, `ms-orders/src/main.ts`                                                                                                                 |
+| Tampering              | Precio y usuario salen del servidor/JWT, nunca del body del cliente                 | CWE-472           | `ms-orders/src/orders/dto/create-order.dto.ts`, `ms-orders/src/orders/orders.service.ts`                                                                        |
+| Tampering              | Reserva de stock transaccional + compensación HTTP si falla la orden                | CWE-362           | `ms-orders/src/orders/orders.service.ts` (`create`, `compensateReservations`), `ms-orders/src/integrations/internal-clients.service.ts` (`releaseProductStock`) |
+| Tampering / Injection  | Triggers PL/pgSQL con consultas parametrizadas `EXECUTE ... USING` sobre FDW        | CWE-89 / CWE-20   | `database/orders-init/02-fdw-and-triggers.sql`                                                                                                                  |
+| Information Disclosure | Ownership check en consulta de órdenes                                              | CWE-639 / CWE-862 | `ms-orders/src/orders/orders.service.ts` (`findOne`)                                                                                                            |
+| Repudiation            | Bitácoras append-only de órdenes, productos y roles                                 | CWE-778           | `ms-orders/src/orders/entities/order-audit-log.entity.ts`, `ms-products/src/products/entities/product-audit-log.entity.ts`, `role-audit-log.entity.ts`          |
+| Denial of Service      | Rate limiting (100/min global, 10/min login) y payload máx. 256 kb                  | CWE-770 / CWE-400 | `api-gateway/src/main.ts`, `api-gateway/src/common/middleware/rate-limit.middleware.ts`                                                                         |
+| Information Disclosure | Bloqueo perimetral de `/internal/` y cabeceras de seguridad                         | CWE-284           | `api-gateway/src/common/middleware/internal-block.middleware.ts`, `security-headers.middleware.ts`                                                              |
 
 ### 2.1 Autenticación JWT (CWE-287 / CWE-290)
 
@@ -163,32 +163,32 @@ productos listos.
 
 ### 2.7 Matriz de permisos por endpoint
 
-| Endpoint | Acceso |
-|----------|--------|
-| `POST /api/v1/auth/login` | Público |
-| `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` | Autenticado |
-| `POST /api/v1/users` | `ADMIN` |
-| `GET /api/v1/users`, `GET /api/v1/users/cedula/:cedula`, `GET /api/v1/users/:id`, `GET /api/v1/users/:id/avatar` | `ADMIN`, `OPERADOR` |
-| `GET/PATCH /api/v1/users/me` | Autenticado |
-| `PATCH/DELETE /api/v1/users/:id`, `PATCH /api/v1/users/:id/password` | `ADMIN` |
-| `GET /api/v1/users/internal/:id` | `x-internal-key` |
-| `POST /api/v1/roles` | `ADMIN` |
-| `GET /api/v1/roles`, `GET /api/v1/roles/:id` | `ADMIN`, `OPERADOR` |
-| `PATCH/DELETE /api/v1/roles/:id` | `ADMIN` |
-| `POST /api/v1/user-roles` | `ADMIN` |
-| `GET /api/v1/user-roles/user/:userId` | `ADMIN`, `OPERADOR` |
-| `DELETE /api/v1/user-roles/:userId/:roleId` | `ADMIN` |
-| `POST/PATCH/DELETE /api/v1/modulos...`, `/menus...`, `/roles/:roleId/modulos...` | `ADMIN` |
-| `GET /api/v1/modulos...`, `/menus...`, `/roles/:roleId/modulos` | `ADMIN`, `OPERADOR` |
-| `GET /api/v1/menus/mis-roles` | Autenticado |
-| `GET /api/v1/products`, `GET /api/v1/products/:id`, `GET /api/v1/categories`, `GET /api/v1/categories/:id` | Autenticado |
-| `POST/PATCH/DELETE /api/v1/products`, `/categories` | `OPERADOR` |
-| `GET /api/v1/products/internal/:id`, `PATCH .../reserve-stock`, `PATCH .../release-stock` | `x-internal-key` |
-| `POST /api/v1/orders` | `CLIENTE` |
-| `GET /api/v1/orders`, `GET /api/v1/orders/:id` | `CLIENTE`, `OPERADOR` (ownership para `CLIENTE`) |
-| `PATCH /api/v1/orders/:id/status` | `OPERADOR` (SoD bloquea propias órdenes) |
-| `GET /api/v1/orders/events/stream` | Autenticado (header o `?token=`) |
-| `GET /api/v1/health` | Público (gateway agregado) |
+| Endpoint                                                                                                         | Acceso                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `POST /api/v1/auth/login`                                                                                        | Público                                          |
+| `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`                                                                | Autenticado                                      |
+| `POST /api/v1/users`                                                                                             | `ADMIN`                                          |
+| `GET /api/v1/users`, `GET /api/v1/users/cedula/:cedula`, `GET /api/v1/users/:id`, `GET /api/v1/users/:id/avatar` | `ADMIN`, `OPERADOR`                              |
+| `GET/PATCH /api/v1/users/me`                                                                                     | Autenticado                                      |
+| `PATCH/DELETE /api/v1/users/:id`, `PATCH /api/v1/users/:id/password`                                             | `ADMIN`                                          |
+| `GET /api/v1/users/internal/:id`                                                                                 | `x-internal-key`                                 |
+| `POST /api/v1/roles`                                                                                             | `ADMIN`                                          |
+| `GET /api/v1/roles`, `GET /api/v1/roles/:id`                                                                     | `ADMIN`, `OPERADOR`                              |
+| `PATCH/DELETE /api/v1/roles/:id`                                                                                 | `ADMIN`                                          |
+| `POST /api/v1/user-roles`                                                                                        | `ADMIN`                                          |
+| `GET /api/v1/user-roles/user/:userId`                                                                            | `ADMIN`, `OPERADOR`                              |
+| `DELETE /api/v1/user-roles/:userId/:roleId`                                                                      | `ADMIN`                                          |
+| `POST/PATCH/DELETE /api/v1/modulos...`, `/menus...`, `/roles/:roleId/modulos...`                                 | `ADMIN`                                          |
+| `GET /api/v1/modulos...`, `/menus...`, `/roles/:roleId/modulos`                                                  | `ADMIN`, `OPERADOR`                              |
+| `GET /api/v1/menus/mis-roles`                                                                                    | Autenticado                                      |
+| `GET /api/v1/products`, `GET /api/v1/products/:id`, `GET /api/v1/categories`, `GET /api/v1/categories/:id`       | Autenticado                                      |
+| `POST/PATCH/DELETE /api/v1/products`, `/categories`                                                              | `OPERADOR`                                       |
+| `GET /api/v1/products/internal/:id`, `PATCH .../reserve-stock`, `PATCH .../release-stock`                        | `x-internal-key`                                 |
+| `POST /api/v1/orders`                                                                                            | `CLIENTE`                                        |
+| `GET /api/v1/orders`, `GET /api/v1/orders/:id`                                                                   | `CLIENTE`, `OPERADOR` (ownership para `CLIENTE`) |
+| `PATCH /api/v1/orders/:id/status`                                                                                | `OPERADOR` (SoD bloquea propias órdenes)         |
+| `GET /api/v1/orders/events/stream`                                                                               | Autenticado (header o `?token=`)                 |
+| `GET /api/v1/health`                                                                                             | Público (gateway agregado)                       |
 
 ---
 
@@ -196,11 +196,11 @@ productos listos.
 
 ### 3.1 Credenciales iniciales
 
-| Usuario | Rol | Contraseña |
-|---------|-----|------------|
-| `admin` | `ADMIN` | `AdminSeguro2026!` |
+| Usuario    | Rol        | Contraseña            |
+| ---------- | ---------- | --------------------- |
+| `admin`    | `ADMIN`    | `AdminSeguro2026!`    |
 | `operador` | `OPERADOR` | `OperadorSeguro2026!` |
-| `chacalan` | `CLIENTE` | `ClienteSeguro2026!` |
+| `nataly`   | `CLIENTE`  | `ClienteSeguro2026!`  |
 
 Swagger unificado: <http://localhost:3000/docs>. Use el selector superior para
 cambiar entre `User Service`, `Product Service` y `Order Service`.
@@ -221,13 +221,15 @@ cambiar entre `User Service`, `Product Service` y `Order Service`.
    - `POST /api/v1/products` con `{nombre, descripcion, precio, stock, categoryId}`
      → **201**.
 4. **CLIENTE crea orden y sufre los controles**
-   - Re-login como `chacalan` y Authorize.
-   - `GET /api/v1/products` → copie un `id` de producto.
-   - `POST /api/v1/orders` con `{"items":[{"productId":"<id>","cantidad":1}]}` → **201**.
-   - `POST /api/v1/orders` agregando `"precio":0` o `"userId":"..."` → **400**
-     (`forbidNonWhitelisted`).
-   - `PATCH /api/v1/orders/<id>/status` con `{"estado":"APROBADA"}` → **403**
-     (un `CLIENTE` no puede aprobar).
+
+- Re-login como `nataly` y Authorize.
+- `GET /api/v1/products` → copie un `id` de producto.
+- `POST /api/v1/orders` con `{"items":[{"productId":"<id>","cantidad":1}]}` → **201**.
+- `POST /api/v1/orders` agregando `"precio":0` o `"userId":"..."` → **400**
+  (`forbidNonWhitelisted`).
+- `PATCH /api/v1/orders/<id>/status` con `{"estado":"APROBADA"}` → **403**
+  (un `CLIENTE` no puede aprobar).
+
 5. **OPERADOR aprueba la orden del cliente**
    - Re-login como `operador`, Authorize.
    - `PATCH /api/v1/orders/<id>/status` con `{"estado":"APROBADA"}` → **200**.

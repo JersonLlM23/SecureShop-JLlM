@@ -7,12 +7,12 @@ todas las peticiones externas pasan por un **API Gateway** único.
 
 ## Arquitectura
 
-| Componente     | Puerto host | Base de datos | Responsabilidad                                   |
-|----------------|-------------|---------------|---------------------------------------------------|
-| `api-gateway`  | `3000`      | —             | Punto de entrada único, seguridad perimetral, Swagger unificado |
-| `ms-users`     | `3001`      | `user_db`     | Usuarios, roles, autenticación JWT                |
-| `ms-products`  | `3002`      | `product_db`  | Categorías, productos, stock                      |
-| `ms-orders`    | `3003`      | `order_db`    | Órdenes, ítems, auditoría, integridad vía FDW     |
+| Componente    | Puerto host | Base de datos | Responsabilidad                                                 |
+| ------------- | ----------- | ------------- | --------------------------------------------------------------- |
+| `api-gateway` | `3000`      | —             | Punto de entrada único, seguridad perimetral, Swagger unificado |
+| `ms-users`    | `3001`      | `user_db`     | Usuarios, roles, autenticación JWT                              |
+| `ms-products` | `3002`      | `product_db`  | Categorías, productos, stock                                    |
+| `ms-orders`   | `3003`      | `order_db`    | Órdenes, ítems, auditoría, integridad vía FDW                   |
 
 - Las bases de datos exponen sus puertos solo en `127.0.0.1`
   (`5433`, `5434`, `5435`).
@@ -81,11 +81,11 @@ Para autenticarse en Swagger use `POST /api/v1/auth/login`, copie el
 
 ## Credenciales de prueba
 
-| Usuario    | Rol        | Contraseña             |
-|------------|------------|------------------------|
-| `admin`    | `ADMIN`    | `AdminSeguro2026!`     |
-| `operador` | `OPERADOR` | `OperadorSeguro2026!`  |
-| `chacalan` | `CLIENTE`  | `ClienteSeguro2026!`   |
+| Usuario    | Rol        | Contraseña            |
+| ---------- | ---------- | --------------------- |
+| `admin`    | `ADMIN`    | `AdminSeguro2026!`    |
+| `operador` | `OPERADOR` | `OperadorSeguro2026!` |
+| `nataly`   | `CLIENTE`  | `ClienteSeguro2026!`  |
 
 ## Verificación integral de seguridad
 

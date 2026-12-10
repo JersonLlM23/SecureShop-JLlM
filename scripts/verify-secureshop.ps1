@@ -159,7 +159,7 @@ $poweredBy = $security.Headers['X-Powered-By']
 Write-Result 'X-Powered-By oculto' ($null -eq $poweredBy) ("obtenido: {0}" -f $poweredBy)
 
 # ----------------------------------------------------------
-# 1. Login con admin, operador y chacalan
+# 1. Login con admin, operador y nataly
 # ----------------------------------------------------------
 Write-Host ''
 Write-Host '[1] Login de usuarios base'
@@ -172,8 +172,8 @@ $operadorLogin = Invoke-Api -Method POST -Path '/auth/login' -Body @{ identifier
 Test-Case 'Login operador (200)' $operadorLogin 200
 $operadorToken = $operadorLogin.Json.accessToken
 
-$clienteLogin = Invoke-Api -Method POST -Path '/auth/login' -Body @{ identifier = 'chacalan'; password = 'ClienteSeguro2026!' }
-Test-Case 'Login chacalan CLIENTE (200)' $clienteLogin 200
+$clienteLogin = Invoke-Api -Method POST -Path '/auth/login' -Body @{ identifier = 'nataly'; password = 'ClienteSeguro2026!' }
+Test-Case 'Login nataly CLIENTE (200)' $clienteLogin 200
 $clienteToken = $clienteLogin.Json.accessToken
 
 if (-not $adminToken -or -not $operadorToken -or -not $clienteToken) {
@@ -188,7 +188,7 @@ $clienteRoles = @($clienteLogin.Json.user.roles)
 
 Write-Result 'admin posee rol ADMIN' ($adminRoles -contains 'ADMIN') ("roles: {0}" -f ($adminRoles -join ','))
 Write-Result 'operador posee rol OPERADOR' ($operadorRoles -contains 'OPERADOR') ("roles: {0}" -f ($operadorRoles -join ','))
-Write-Result 'chacalan posee rol CLIENTE' ($clienteRoles -contains 'CLIENTE') ("roles: {0}" -f ($clienteRoles -join ','))
+Write-Result 'nataly posee rol CLIENTE' ($clienteRoles -contains 'CLIENTE') ("roles: {0}" -f ($clienteRoles -join ','))
 
 # ----------------------------------------------------------
 # Datos base: productos iniciales (sembrados)
@@ -254,14 +254,14 @@ $operadorCreateProduct = Invoke-Api -Method POST -Path '/products' -Token $opera
 Test-Case 'operador POST /products -> 201' $operadorCreateProduct 201
 
 # ----------------------------------------------------------
-# 4. chacalan (CLIENTE): orden valida, inyeccion de campos
+# 4. nataly (CLIENTE): orden valida, inyeccion de campos
 #    prohibidos y auto-aprobacion
 # ----------------------------------------------------------
 Write-Host ''
-Write-Host '[4] chacalan CLIENTE: creacion de orden y controles'
+Write-Host '[4] nataly CLIENTE: creacion de orden y controles'
 
 $clienteOrder = Invoke-Api -Method POST -Path '/orders' -Token $clienteToken -Body $orderBody
-Test-Case 'chacalan POST /orders valida -> 201' $clienteOrder 201
+Test-Case 'nataly POST /orders valida -> 201' $clienteOrder 201
 $orderId = $clienteOrder.Json.id
 
 $injectedOrder = Invoke-Api -Method POST -Path '/orders' -Token $clienteToken -Body @{
@@ -271,14 +271,14 @@ $injectedOrder = Invoke-Api -Method POST -Path '/orders' -Token $clienteToken -B
     precio = 0
     userId = '00000000-0000-4000-8000-000000000000'
 }
-Test-Case 'chacalan POST /orders con precio/userId -> 400' $injectedOrder 400
+Test-Case 'nataly POST /orders con precio/userId -> 400' $injectedOrder 400
 
 if ($orderId) {
     $selfApprove = Invoke-Api -Method PATCH -Path "/orders/$orderId/status" -Token $clienteToken -Body @{ estado = 'APROBADA' }
-    Test-Case 'chacalan auto-aprobacion -> 403' $selfApprove 403
+    Test-Case 'nataly auto-aprobacion -> 403' $selfApprove 403
 }
 else {
-    Write-Result 'chacalan auto-aprobacion -> 403' $false 'no se obtuvo id de la orden'
+    Write-Result 'nataly auto-aprobacion -> 403' $false 'no se obtuvo id de la orden'
 }
 
 # ----------------------------------------------------------
@@ -289,10 +289,10 @@ Write-Host '[5] Aprobacion por operador y Separation of Duties'
 
 if ($orderId) {
     $approve = Invoke-Api -Method PATCH -Path "/orders/$orderId/status" -Token $operadorToken -Body @{ estado = 'APROBADA' }
-    Test-Case 'operador aprueba orden de chacalan -> 200' $approve 200
+    Test-Case 'operador aprueba orden de nataly -> 200' $approve 200
 }
 else {
-    Write-Result 'operador aprueba orden de chacalan -> 200' $false 'no se obtuvo id de la orden'
+    Write-Result 'operador aprueba orden de nataly -> 200' $false 'no se obtuvo id de la orden'
 }
 
 $roles = Invoke-Api -Method GET -Path '/roles?limit=20' -Token $adminToken
