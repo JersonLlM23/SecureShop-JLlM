@@ -50,32 +50,35 @@ services:
       - secureshop-net
 
   orders-postgres:
-    image: postgres:18-alpine
+    build:
+      context: ./database
+      dockerfile: Dockerfile.orders-db
     container_name: orders-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: "${ORDERS_DB_NAME:-order_db}"
-      POSTGRES_USER: "${ORDERS_DB_USER:-order_app}"
-      POSTGRES_PASSWORD: "${ORDERS_DB_PASSWORD:-Order_DB_2026_SecurePass!}"
-      USERS_DB_USER: "${USERS_DB_USER:-user_app}"
-      USERS_DB_PASSWORD: "${USERS_DB_PASSWORD:-User_DB_2026_SecurePass!}"
-      PRODUCTS_DB_USER: "${PRODUCTS_DB_USER:-product_app}"
-      PRODUCTS_DB_PASSWORD: "${PRODUCTS_DB_PASSWORD:-Product_DB_2026_SecurePass!}"
+      POSTGRES_USER: ${ORDERS_DB_USER:-order_app}
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:-Order_DB_2026_SecurePass!}
+      POSTGRES_DB: ${ORDERS_DB_NAME:-order_db}
+      USERS_DB_USER: ${USERS_DB_USER:-user_app}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-User_DB_2026_SecurePass!}
+      PRODUCTS_DB_USER: ${PRODUCTS_DB_USER:-product_app}
+      PRODUCTS_DB_PASSWORD: ${PRODUCTS_DB_PASSWORD:-Product_DB_2026_SecurePass!}
     ports:
-      - "127.0.0.1:${ORDERS_DB_PORT:-5435}:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - orders_postgres_data:/var/lib/postgresql
-      - ./database/orders-init:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${ORDERS_DB_USER:-order_app} -d ${ORDERS_DB_NAME:-order_db}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    security_opt:
-      - no-new-privileges:true
     networks:
       - secureshop-net
+    depends_on:
+      users-postgres:
+        condition: service_healthy
+      products-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ORDERS_DB_USER:-order_app} -d ${ORDERS_DB_NAME:-order_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   # ==========================================================
   # MICROSERVICIOS Y API GATEWAY
