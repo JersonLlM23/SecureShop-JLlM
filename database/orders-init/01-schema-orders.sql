@@ -57,17 +57,17 @@ CREATE INDEX IF NOT EXISTS idx_order_audit_logs_order_id ON public.order_audit_l
 -- Roles y Permisos
 -- ============================================================
 
--- Rol de solo aplicación, sin permisos de acceso directo a tablas
+-- Rol de solo aplicaciÃƒÂ³n, sin permisos de acceso directo a tablas
 CREATE ROLE app_user NOINHERIT;
 
--- Revocar acceso público a las tablas de auditoría
+-- Revocar acceso pÃƒÂºblico a las tablas de auditorÃƒÂ­a
 REVOKE ALL ON public.order_audit_logs FROM PUBLIC;
 
 REVOKE ALL ON public.order_items FROM PUBLIC;
 
 REVOKE ALL ON public.orders FROM PUBLIC;
 
--- Asignar permisos al rol de aplicación
+-- Asignar permisos al rol de aplicaciÃƒÂ³n
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
 
 GRANT
@@ -77,13 +77,17 @@ INSERT
 UPDATE,
 DELETE ON ALL TABLES IN SCHEMA public TO app_user;
 
--- Permitir que el rol de aplicación pueda seleccionar en las tablas de auditoría
+-- Permitir que el rol de aplicaciÃƒÂ³n pueda seleccionar en las tablas de auditorÃƒÂ­a
 GRANT SELECT ON public.order_audit_logs TO app_user;
 
--- Permitir que el rol de aplicación pueda insertar, actualizar y eliminar en las tablas de auditoría
+-- Permitir que el rol de aplicaciÃƒÂ³n pueda insertar, actualizar y eliminar en las tablas de auditorÃƒÂ­a
 GRANT INSERT , UPDATE, DELETE ON public.order_audit_logs TO app_user;
 
 \getenv orders_service_password ORDERS_SERVICE_PASSWORD
+\if :{?orders_service_password}
+\else
+\set orders_service_password 'Order_Service_2026_SecurePass!'
+\endif
 
 DO $$
 BEGIN
@@ -95,7 +99,7 @@ $$;
 
 ALTER ROLE orders_service_role LOGIN;
 
--- La contraseña se entrega mediante la variable de entorno de demostración/deployment.
+-- La contraseÃƒÂ±a se entrega mediante la variable de entorno de demostraciÃƒÂ³n/deployment.
 ALTER ROLE orders_service_role PASSWORD :'orders_service_password';
 
 DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO orders_service_role', current_database()); END $$;

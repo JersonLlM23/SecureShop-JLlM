@@ -10,7 +10,7 @@
 \getenv users_db_name USERS_DB_NAME
 \getenv products_db_name PRODUCTS_DB_NAME
 
--- 1. Servidores foráneos hacia user_db y product_db
+-- 1. Servidores forÃ¡neos hacia user_db y product_db
 CREATE SERVER IF NOT EXISTS users_server
   FOREIGN DATA WRAPPER postgres_fdw
   OPTIONS (host 'users-postgres', port '5432', dbname :'users_db_name');
@@ -19,7 +19,7 @@ CREATE SERVER IF NOT EXISTS products_server
   FOREIGN DATA WRAPPER postgres_fdw
   OPTIONS (host 'products-postgres', port '5432', dbname :'products_db_name');
 
--- 2. Mapeo de credenciales para el propietario y el rol de aplicación
+-- 2. Mapeo de credenciales para el propietario y el rol de aplicaciÃ³n
 DROP USER MAPPING IF EXISTS FOR CURRENT_USER SERVER users_server;
 
 CREATE USER MAPPING FOR CURRENT_USER
@@ -49,7 +49,7 @@ CREATE USER MAPPING FOR orders_service_role
   SERVER products_server
   OPTIONS (user :'products_db_user', password :'products_db_password');
 
--- 3. Tablas foráneas en el esquema public de order_db
+-- 3. Tablas forÃ¡neas en el esquema public de order_db
 DROP FOREIGN TABLE IF EXISTS public.fdw_users;
 
 CREATE FOREIGN
@@ -78,7 +78,7 @@ TABLE public.fdw_products (
     table_name 'products'
 );
 
--- Permisos FDW para el rol de aplicación (si se conecta con este rol)
+-- Permisos FDW para el rol de aplicaciÃ³n (si se conecta con este rol)
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'orders_service_role') THEN
@@ -90,7 +90,7 @@ BEGIN
 END
 $$;
 
--- 4. Función Trigger: validar existencia y estado activo del usuario
+-- 4. FunciÃ³n Trigger: validar existencia y estado activo del usuario
 CREATE OR REPLACE FUNCTION public.fn_validar_usuario_orden()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -113,7 +113,7 @@ BEGIN
   USING NEW.user_id;
 
   IF NOT COALESCE(v_user_exists, FALSE) THEN
-    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: El usuario % no existe o está inactivo en user_db (CWE-20/CWE-284)',
+    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: El usuario % no existe o estÃ¡ inactivo en user_db (CWE-20/CWE-284)',
       NEW.user_id
       USING ERRCODE = '23503';
   END IF;
@@ -129,7 +129,7 @@ CREATE TRIGGER trg_validar_usuario_orden
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_usuario_orden();
 
--- 5. Función Trigger: validar producto activo y stock disponible
+-- 5. FunciÃ³n Trigger: validar producto activo y stock disponible
 CREATE OR REPLACE FUNCTION public.fn_validar_producto_detalle_orden()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -154,7 +154,7 @@ BEGIN
   USING NEW.product_id, NEW.cantidad;
 
   IF NOT COALESCE(v_producto_activo, FALSE) THEN
-    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: El producto % no existe o está inactivo en product_db',
+    RAISE EXCEPTION 'INTEGRIDAD_BD_VIOLADA: El producto % no existe o estÃ¡ inactivo en product_db',
       NEW.product_id
       USING ERRCODE = '23503';
   END IF;
